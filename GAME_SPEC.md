@@ -1,29 +1,40 @@
-﻿# GAME_SPEC.md — Vario Rush: Ngejar Sunset
+﻿# GAME_SPEC.md — TERSERAH KAMU AJA
 
-## 1. Core Identity
-- **Title**: Vario Rush: Ngejar Sunset
-- **Genre**: 3D Mobile-First Arcade Sprint Racer (9:16 Portrait, desktop-compatible)
-- **Premise**: Riding a Honda Vario with girlfriend pillion through volcanic canyon + shallow sulfur lake to reach the sunset date spot before it closes.
-- **Stack**: Three.js + TypeScript + Vite (WebGL), custom deltaTime-clamped arcade physics (no heavy 3D physics engine).
+## 1. Identitas & Konsep
+- **Judul**: TERSERAH KAMU AJA
+- **Subtitle**: Balapan Nentuin Tujuan
+- **Premis**: Balapan arcade 3D mobile-first (9:16) naik Honda Vario bonceng pacar ("Bebe"). Karena pacar selalu bilang "terserah", pemain menentukan destinasi kencan secara live lewat 2 pertigaan di tengah balapan sebelum waktu habis.
+- **Stack**: Three.js + TypeScript + Vite (WebGL), custom arcade physics (`deltaTime` clamped `<= 0.05`).
+- **Target Hardware**: Mobile portrait (9:16) & PC laptop RAM 7.7 GB (ringan, tanpa engine fisika 3D berat).
 
-## 2. Core Loop & Risk-Reward
-- **Format**: Point-to-Point Sprint (60–75s), 6 racers total (Player Vario + 5 Indonesian traffic/rivals: Vespa, Angkot, Pickup, Bus/Kopaja, Truk Bak Terpal).
-- **Controls**:
-  - Mobile (Primary): 1-thumb drag/hold left-right to steer (auto-accelerate), tap GASPOL button for Nitro.
-  - Desktop (Fallback): A/D or ArrowLeft/ArrowRight to steer, Space for Nitro, P to Pause, R to Restart.
-- **Risk vs Reward**:
-  - **Near-Miss & Slipstream**: Passing close to rivals fills Nitro bar + triggers funny girlfriend pop-up reaction ("Wih jago!", "Gas terus!").
-  - **Collision**: Hitting rocks/vehicles drops speed, triggers screen-shake + panic pop-up ("PELAN-PELAN SAYANG!").
-- **Win / Lose**: Cross finish line before timer expires (Win: rank 1–6 shown, podium/sunset celebration; Lose: timer runs out before finish).
+## 2. Core Loop & Kontrol
+- **Mode**: Point-to-point sprint **1.920 m**, batas waktu **72 detik**, 6 pembalap (Player Vario + 5 rival AI khas Indonesia).
+- **Kontrol Mobile**: 1-jempol drag/tahan kiri-kanan untuk belok, gas otomatis, tombol `GASPOL` untuk Nitro.
+- **Kontrol Desktop**: `A`/`D` atau `ArrowLeft`/`ArrowRight`, `Space` Nitro, `P` Pause, `R` Restart.
+- **Risk vs Reward**: Near-Miss & Slipstream isi Nitro + reaksi lucu Bebe; tabrakan kurangi speed + screen-shake + panik Bebe.
 
-## 3. Architecture & Guardrails
-- **State Machine**: `MENU -> PLAYING -> PAUSED -> GAMEOVER` with clean `resetGame()` (zero entity/timer/listener/GPU leaks).
-- **Fixed/Clamped dt**: All motion & physics use `dt = Math.min(rawDt, 0.05)`.
-- **Modular Folders**: `src/config`, `src/state`, `src/input`, `src/physics`, `src/entities`, `src/renderer`, `src/audio`, `src/ui`.
-- **Characters & Assets**: 100% procedural Three.js primitives (Vario matic silhouette + low-poly helmeted couple; optional Phase 4 PNG chibi/face sticker hook). Procedural WebAudio API SFX/BGM.
+## 3. Spesifikasi Fase 3B (Playable Vertical Slice)
+1. **Model 3D Prosedural (Low-Poly, 0 Aset Eksternal)**:
+   - **Player**: Honda Vario (bodi, lampu depan/belakang, roda, stang, knalpot) + 2 pengendara berhelm (pemain + Bebe di boncengan, ikut miring saat belok & bereaksi saat lompat/Nitro).
+   - **5 Rival Khas Indo**: Vespa, Angkot, Pickup Bak Terbuka, Bus/Kopaja, Truk Bak Terpal.
+2. **Elevasi Jalan (`getElevation(z)`) & Jump Ramp**:
+   - Jalan punya tanjakan (speed dasar turun sedikit, memicu pakai Nitro) & turunan (speed naik, kamera sedikit terangkat menampilkan pemandangan).
+   - 3 **Jump Ramp** (gundukan lompat): melompatkan motor secara parabolik, memicu reaksi panik Bebe, +15% Nitro saat mendarat.
+3. **Virtual Fork OutRun-Style (2 Pertigaan → 4 Destinasi)**:
+   - Sebelum titik cabang (~150m), jalan sedikit melebar dengan marka tengah + **Plang Hijau Jalan Raya** di atas jalan + celetukan Bebe. Posisi X pemain (`< 0` kiri, `>= 0` kanan) saat melewati gerbang menentukan rute.
+   - **Pertigaan 1 (`550 m`)**: `⬅️ GUNUNG (NANJAK)` vs `PANTAI (MUDUN) ➡️`.
+   - **Pertigaan 2 (`1.150 m`)**:
+     - Jika Gunung: `⬅️ PANGALENGAN` (kebun teh berundak, kabut sore) vs `CIWIDEY ➡️` (tebing vulkanik abu, genangan air toska).
+     - Jika Pantai: `⬅️ PELABUHAN RATU` (tebing pesisir, ombak, lampu warung) vs `PANTAI GARUT ➡️` (turunan cepat, pasir emas, karang, pohon kelapa).
+   - **Biome Morph**: Transisi mulus (~150m via `THREE.Color.lerp`) untuk langit, kabut, warna bahu jalan, profil elevasi, & pool properti pinggir jalan + toast rute di HUD.
+4. **4 Diorama Finish 3D + Orbit Camera + Postcard Ending**:
+   - Di `1.920 m`, muncul diorama low-poly sesuai tujuan:
+     - **Pangalengan**: Dermaga Kayu Danau Cileunca + perahu kecil.
+     - **Ciwidey**: Anjungan Kawah Belerang + air toska + uap ringan.
+     - **Pantai Pelabuhan Ratu**: Tebing & Dermaga Sunset + ombak + lampu warung.
+     - **Pantai Garut**: Gazebo Bambu + batu karang ikonik + kelapa + laut sunset.
+   - Saat menang: motor berhenti mulus di spot, kamera masuk mode **Orbit Camera** sinematik, tampilkan **Kartu Postcard Polaroid** (nama spot, waktu, posisi, komentar kocak Bebe khas spot, progres koleksi `Spot Terkumpul: X/4` tersimpan di `localStorage`).
 
-## 4. Phased Build Plan
-- **Phase 3A (Playable Greybox)**: Plain geometric boxes, responsive 1-thumb & keyboard controls, 1 track, 5 AI boxes, Nitro + Near-Miss, Win/Lose, clean Restart. NO shaders/audio yet.
-- **Phase 3B (Content & Zones)**: 3 track zones (Volcanic Ash -> Shallow Sulfur Lake -> Sunset Uphill), rocks/obstacles, procedural Vario + 5 Indonesian vehicles, HUD (Rank `1/6`, Speed, Nitro, Timer, Girlfriend pop-ups).
-- **Phase 4 (12-Shader Polish & 3-Layer Audio)**: High/Low graphics toggle + progressive 12 effects (Procedural Noise, Normal/Roughness, AO contact shadow, Soft Directional Shadows, Backlit SSS tarp, Planar Reflection in lake zone, Water Caustics, Fresnel Rim, Volumetric Fog/light shafts, Emissive Bloom, ACES Filmic) + WebAudio (Engine, Wind/Gravel/Splash, BGM).
-- **Phase 5 (Launch)**: Production build, 0 console errors, mobile viewport verification.
+## 4. Batasan Fase 3B (Strict)
+- **DILARANG** menambah shader post-processing berat (Bloom, Planar Reflection, SSAO) atau WebAudio dulu (itu jadwal Fase 4).
+- Wajib lolos `npm run typecheck`, `npm run build`, dan bebas GPU/memory leak saat `resetGame()`.
