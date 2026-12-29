@@ -10,9 +10,10 @@ import { fallbackLow, settings } from '../state/settings'
 import { Surfaces } from './surfaces'
 import { createAtmosphere } from './atmosphere'
 import { createEffects } from './effects'
+import {createLighting,type Assets} from '../assets/assetLoader'
 
 // Geometri pool dan material hasil clone dimiliki scene, bukan tiap putaran.
-function releaseGPU(scene:T.Scene,surfaces:Surfaces) {
+function releaseGPU(scene:T.Scene,surfaces:Surfaces,final=false) {
   const geometries = new Set<T.BufferGeometry>()
   const materials = new Set<T.Material>()
   const textures = new Set<T.Texture>(surfaces.textures())
@@ -23,21 +24,26 @@ function releaseGPU(scene:T.Scene,surfaces:Surfaces) {
     for (const m of Array.isArray(obj.material) ? obj.material : [obj.material]) materials.add(m)
   })
   materials.forEach(m => {
-    if ('map' in m && m.map instanceof T.Texture) textures.add(m.map)
+    for(const value of Object.values(m))if(value instanceof T.Texture)textures.add(value)
     m.dispose()
   })
-  textures.forEach(t=>t.dispose())
+  const images=new Set<ImageBitmap>()
+  textures.forEach(t=>{
+    if(final && typeof ImageBitmap!=='undefined' && t.image instanceof ImageBitmap)images.add(t.image)
+    t.dispose()
+  })
+  images.forEach(image=>image.close())
   geometries.forEach(g=>g.dispose())
 }
 
 export function disposeScene(scene:T.Scene,surfaces:Surfaces) {
-  releaseGPU(scene,surfaces)
+  releaseGPU(scene,surfaces,true)
   surfaces.clear()
   scene.clear()
   scene.background = null
 }
 
-export function createRenderer(canvas: HTMLCanvasElement, onLost:()=>void, onRestored:()=>void) {
+export function createRenderer(canvas: HTMLCanvasElement, onLost:()=>void, onRestored:()=>void, assets:Assets) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: false })
   renderer.toneMapping=T.ACESFilmicToneMapping
   renderer.outputColorSpace=T.SRGBColorSpace
@@ -50,9 +56,11 @@ export function createRenderer(canvas: HTMLCanvasElement, onLost:()=>void, onRes
   const daylight = light.color.clone(), sunset = new T.Color(0xff9754)
   light.position.set(-7,10,4)
   scene.add(new T.HemisphereLight(0xfff8ff,0xffc6bc,1.83),light)
-  const track=createTrack(scene,surfaces)
-  const scenery=createScenery(scene,surfaces,sky)
-  const entities=createEntities(scene,surfaces)
+  const lighting=createLighting(renderer,scene,assets.sunset)
+  for(const map of Object.values(assets.asphalt??{}))map.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy())
+  const track=createTrack(scene,surfaces,assets.asphalt)
+  const scenery=createScenery(scene,surfaces,sky,assets.models)
+  const entities=createEntities(scene,surfaces,assets.models)
   const effects=createEffects(renderer,scene,camera,surfaces)
   let lost=false
   let quality=settings.quality
@@ -64,6 +72,7 @@ export function createRenderer(canvas: HTMLCanvasElement, onLost:()=>void, onRes
     if(!w || !h)return
     effects.dispose()
     quality=settings.quality
+    lighting.update(quality==='HIGH')
     renderer.setPixelRatio(Math.min(devicePixelRatio,quality==='HIGH'?1.5:1))
     renderer.setSize(w,h,false)
     camera.aspect=w/h
@@ -72,6 +81,7 @@ export function createRenderer(canvas: HTMLCanvasElement, onLost:()=>void, onRes
   function contextLost(event:Event){
     event.preventDefault()
     lost=true
+    lighting.clear()
     effects.dispose()
     // Lepas listener dan handle dari konteks lama sebelum Three membuat
     // cache baru. Data CPU tetap tersedia untuk diunggah saat pulih.
@@ -138,7 +148,10 @@ export function createRenderer(canvas: HTMLCanvasElement, onLost:()=>void, onRes
       canvas.removeEventListener('webglcontextlost',contextLost)
       canvas.removeEventListener('webglcontextrestored',contextRestored)
       effects.dispose()
+      lighting.dispose()
       disposeScene(scene,surfaces)
+      assets.models={}
+      assets.asphalt=assets.sunset=undefined
       await renderer.dispose()
     },
   }

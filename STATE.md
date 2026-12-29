@@ -1,8 +1,18 @@
 # STATE.md
 
-## Fase 5 selesai — Siap deploy
+## Fase 6 — Pipeline aset HD terpasang
 
-**Terserah Kamu Aja** sudah melewati verifikasi lokal. Belum ada deploy, commit, atau push.
+**Terserah Kamu Aja** lulus build produksi dan regresi luring. Pengujian browser untuk versi tanpa aset masih terbatas. Belum ada deploy, commit, atau push.
+
+### Aset dan tampilan
+
+- Total `public/` 5.266.785 byte termasuk kredit. Semua GLB di bawah 400 kB. HDRI Venice Sunset 1K dan tiga peta Asphalt 02 1K berasal dari Poly Haven. Truk, palem dan pinus dibuat Quaternius, van dibuat Kenney. Rincian delapan unduhan CC0 ada di `public/ASSETS_CREDITS.md`.
+- Skuter dan bus merupakan model orisinal lokal. `scripts/build-models.mjs` menghasilkan dua GLB dari profil yang juga digunakan versi prosedural. Roda skuter berputar dan posisi kedua pengendara mengikuti tinggi jok lewat raycast.
+- Semua aset sudah ada. `download-assets.ps1` opsional untuk memulihkan kekurangan. Skrip memeriksa SHA-256 dan mempertahankan berkas yang sudah ada. Generator memakai Node 22.18+ serta dependensi proyek. Mulai ulang Vite atau build ulang jika daftar aset berubah.
+- High memakai HDRI melalui parser RGBE Three.js r188 dan PMREM. Low atau HDRI yang hilang memakai RoomEnvironment. Jika GPU tidak mendukung target HDR, lampu dasar tetap aktif. Material kendaraan dan helm memakai clearcoat, pakaian lebih matte. Jalan dan kedua cabang berbagi tekstur PBR atau tekstur prosedural bila set tidak lengkap.
+- Loader memusatkan GLB pada dasar model, menyesuaikan dimensi, dan memutar truk serta van ke arah -Z. Aset tetap digunakan bersama selama restart. Pergantian kualitas melepas target lingkungan lama. Disposal akhir juga menutup bitmap bersama.
+
+### Permainan
 
 - Sprint 1.920 m selama maksimal 72 detik. Pertigaan fisik mulai di 430 m dan 1.030 m. Gerbang rute berada di 550 m dan 1.150 m. Tujuan akhir meliputi Pangalengan, Ciwidey, Pelabuhan Ratu dan Pantai Garut.
 - Peringkat dimulai pada 6/6. Pembalap di cabang lain keluar dari hitungan hingga restart. Pedagang bakso tidak ikut peringkat.
@@ -14,14 +24,14 @@
 ## Build produksi
 
 - `npm run typecheck`, `npx tsc --noEmit` dan `npm run build` lulus tanpa error atau peringatan ukuran.
-- `vite.config.ts` memisahkan inti Three.js dengan `manualChunks`. Chunk inti 200,21 kB dan chunk utama 432,17 kB, masing-masing 52,49 dan 113,22 kB gzip. Ambang peringatan Vite tetap 500 kB.
-- Snapshot lama `vario-qa.html` dan berkas uji sementara telah dihapus. Server uji lokal sudah ditutup. Tidak ada server Vite yang ditinggalkan.
+- Chunk inti Three.js 267,27 kB, chunk utama 448,06 kB dan GLTFLoader 46,30 kB. Ambang peringatan Vite tetap 500 kB.
+- Berkas uji sementara telah dihapus. Tidak ada server Vite yang ditinggalkan.
 
 ## Verifikasi
 
 - `node tests/phase3b.mjs` lulus pada empat rute dengan dan tanpa Nitro, termasuk menang, kalah, jeda dan restart. Waktu simulasi 61,08–71,38 detik.
 - `node tests/phase4.mjs` lulus untuk penyimpanan preferensi, dua aksen, mute, jeda, tab tersembunyi dan 30 reset dengan AudioContext tiruan. Satu konteks, nol sumber dan koneksi tersisa.
 - `node tests/phase5.mjs` lulus untuk kedua sisi tiga ramp, peringkat dinamis, kegagalan HDR dan arah matahari selama orbit penuh.
-- Browser 390 × 844 dengan build uji dalam memori. Alur mulai, kalah, restart dan lima siklus empat rute di Low dan High lulus. Tidak ada error runtime, konsol atau WebGL pada uji akhir. Lampu tetap merah saat Nitro dan bloom aktif.
-- Setelah pemanasan dan restart, Low stabil di 92 geometri, 25 tekstur dan 33 program. High stabil di 93 geometri, 39 tekstur dan 43 program. Fallback framebuffer, kehilangan dan pemulihan konteks, lanjut hingga finis serta pengaktifan ulang High lulus. Disposal akhir mengembalikan ketiga penghitung ke nol dan menutup AudioContext.
-- Belum ada pengukuran FPS atau keseluruhan memori GPU pada ponsel fisik. Uji kompatibilitas memakai kegagalan framebuffer simulasi dan ekstensi kehilangan konteks di browser.
+- `node tests/phase6.mjs` lulus untuk aset lengkap, parsial dengan satu GLB rusak, serta tanpa aset. Setiap skenario meliputi empat rute, normalisasi, material, pemilihan lingkungan dan disposal. Uji luring memakai stub untuk kanvas, dekode bitmap dan pembuatan target PMREM.
+- Browser 390 × 844 memuat enam GLB, HDRI serta PBR pada build uji dengan aset lengkap. Dua belas balapan simulasi mencakup menu, empat tujuan, finis, restart dan Low → High → Low tanpa error konsol atau WebGL. Penghitung tekstur, geometri dan program kembali ke nol saat disposal.
+- Peninjauan otomatis menghentikan sesi server uji karena mendeteksi koneksi telemetri yang tidak diminta. Versi tanpa aset dan penyesuaian akhir material, pengendara serta lampu rem hanya diuji luring. FPS dan penggunaan VRAM di ponsel fisik belum diukur.

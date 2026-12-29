@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { lacquer } from '../assets/assetLoader'
 
 type Pattern='asphalt'|'earth'|'grass'|'sand'|'ash'|'stone'|'wood'|'finish'|'contact'|'glow'
 function paint(kind:Pattern) {
@@ -69,9 +70,11 @@ export class Surfaces {
   clear(){this.maps.clear()}
 
   finish(mesh:T.Mesh,kind:'body'|'rubber'|'rock'|'land'|'deck'|'tarp'){
-    const painted=kind==='body', stone=kind==='rock'||kind==='land', wood=kind==='deck'
+    const painted=(kind==='body'||kind==='tarp')&&!mesh.userData.fabric
+    const stone=kind==='rock'||kind==='land', wood=kind==='deck'
     const grain=this.texture(wood?'wood':stone?'stone':'finish')
-    const material=new T.MeshStandardMaterial({
+    const material=painted?new T.MeshPhysicalMaterial(lacquer):new T.MeshStandardMaterial()
+    material.setValues({
       vertexColors:true,roughness:painted?.32:.99, metalness:painted?.21:0,
       roughnessMap:grain,bumpMap:stone||wood?grain:null,bumpScale:wood?.045:.11,
     })
@@ -84,7 +87,7 @@ export class Surfaces {
       uv[2*i+1]=Math.abs(normals.getY(i))>.7?z*.34:y*.34
     }
     geo.setAttribute('uv',new T.BufferAttribute(uv,2))
-    material.customProgramCacheKey=()=>kind
+    material.customProgramCacheKey=()=>mesh.userData.fabric?'fabric':kind
     material.onBeforeCompile=shader=>{
       shader.uniforms.sunDir=this.sun
       shader.uniforms.clock=this.clock

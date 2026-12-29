@@ -6,11 +6,19 @@ import { createRenderer } from './renderer/sceneRenderer'
 import { game, resetGame, togglePause } from './state/gameState'
 import { createHud } from './ui/hud'
 import { createSoundEngine } from './audio/soundEngine'
+import { loadAssets } from './assets/assetLoader'
 
 const app = document.querySelector<HTMLElement>('#app')!
 app.innerHTML = '<canvas aria-label="Lintasan Terserah Kamu Aja"></canvas><div id="hud"></div>'
 const canvas = app.querySelector('canvas')!
-const renderer = createRenderer(canvas, suspend, refresh)
+const loading=document.createElement('p')
+loading.textContent='Menyiapkan lintasan…'
+loading.setAttribute('role','status')
+loading.style.cssText='position:absolute;inset:48% 0 auto;text-align:center;font-weight:700'
+app.append(loading)
+const assets=await loadAssets()
+loading.remove()
+const renderer = createRenderer(canvas, suspend, refresh, assets)
 const input = createInput(canvas, pause, start)
 const sound=createSoundEngine()
 const hud = createHud(document.getElementById('hud')!, start, pause, menu, () => {

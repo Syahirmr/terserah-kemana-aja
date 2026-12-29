@@ -3,6 +3,7 @@ import { FINISH, roadCenter, TIME_LIMIT } from '../config/constants'
 import { shoulderX } from '../config/forks'
 import { APPROACH, GATES, getElevation, slopeAt, smooth, spots, widthAt, type Biome, type Spot } from '../config/routes'
 import type { GameState } from '../state/gameState'
+import type { Models } from '../assets/assetLoader'
 import { Parts } from '../entities/parts'
 import type { Surfaces } from './surfaces'
 import { emitter } from './lights'
@@ -19,14 +20,31 @@ const colors: Record<Biome,number[]> = {
 }
 const palette = new Map(Object.entries(colors).map(([k,v])=>[k,v.map(n=>new T.Color(n))]))
 
-function palm(p: Parts,x: number,z: number) {
-  p.add(wood,x,2.3,z,.36,5,.36,'tube',0,0,-.15)
-  for (let i=0;i<7;i++){
-    const a=i*Math.PI*2/7
-    p.add(i%2?0x478448:0x70a839,x+.36+Math.sin(a)*1.16,4.55+Math.sin(i*3)*.21,z+Math.cos(a)*1.16,
-      1.06,.56,3.4,'ball',.35*Math.cos(a),a,-.35*Math.sin(a))
+function tree(pine:boolean){
+  const p=new Parts()
+  if(pine){
+    p.add(wood,0,2.75,0,.35,5.5,.35,'tube')
+    for(let j=0;j<5;j++)p.add(j%2?0x205e42:0x387955,0,2.5+j*.86,0,4-j*.55,2.6,4-j*.55,'cone',0,j*.85)
+  }else{
+    const trunk=new T.CatmullRomCurve3([new T.Vector3(0,0,0),new T.Vector3(-.18,2,0),new T.Vector3(.4,4.75,0)])
+    p.add(wood,0,0,0,1,1,1,new T.TubeGeometry(trunk,12,.18,9))
+    for(let i=0;i<10;i++){
+      const a=i*Math.PI/5, lift=i%2?.85:.34
+      const arc=new T.CatmullRomCurve3([new T.Vector3(),new T.Vector3(0,lift,1.2),new T.Vector3(0,lift-1.2,2.65)])
+      const leaf=new T.TubeGeometry(arc,9,.49,6)
+      const xyz=leaf.attributes.position
+      for(let j=0;j<xyz.count;j++){
+        const t=leaf.attributes.uv.getX(j)
+        xyz.setX(j,xyz.getX(j)*Math.sin(t*Math.PI))
+        const mid=arc.getPointAt(t).y
+        xyz.setY(j,mid+(xyz.getY(j)-mid)*.19)
+      }
+      leaf.computeVertexNormals()
+      p.add(i%2?0x478448:0x70a839,.4,4.75,0,1,.94,1,leaf,0,a)
+    }
+    p.add(0x835431,.35,4.61,0,.61,.54,.59,'round')
   }
-  p.add(0x835431,x+.35,4.38,z,.53,.5,.52,'ball')
+  return p.mesh()
 }
 function hut(p:Parts,x:number,z:number,stall:boolean) {
   for(const a of [-1,1]) for(const b of [-1,1])
@@ -40,41 +58,39 @@ function hut(p:Parts,x:number,z:number,stall:boolean) {
   }
 }
 function foamLines(p:Parts,x:number,z:number) {
-  for(let i=0;i<6;i++) p.add(foam,x+Math.sin(9*i)*2,.025,z+i*1.3,2+i%4,.03,.15,'ball',0,.22)
+  for(let i=0;i<6;i++) p.add(foam,x+Math.sin(9*i)*2,.025,z+i*1.3,2+i%4,.03,.15,'rock',0,.22)
 }
 function landscape(key: Biome | 'ocean') {
   const p=new Parts()
   if(key==='start') {
-    p.add(0xae4c43,11,1,0,14,11,16,'ball')
-      .add(0xe27645,9,4,0,12,9,13,'ball')
-      .add(0xffab66,9,7,0,9,3.3,11,'ball')
-      .add(0xd46448,22,1,0,18,24,20,'cone')
-    for(let i=0;i<3;i++)p.add(0x824453,2+i,.3,i*2,1.7,1.8+i,2,'ball')
+    p.add(0xae4c43,11,1,0,14,11,16,'rock')
+      .add(0xe27645,9,4,0,12,9,13,'rock')
+      .add(0xffab66,9,7,0,9,3.3,11,'rock')
+      .add(0xd46448,22,1,0,18,24,20,'rock')
+    for(let i=0;i<3;i++)p.add(0x824453,2+i,.3,i*2,1.7,1.8+i,2,'rock')
   } else if(key==='gunung'||key==='pangalengan') {
     for(let i=0;i<5;i++){
-      p.add(0x527e38,4+i*3.2,i*.94-.8,0,4,2.1,14)
+      p.add(0x527e38,4+i*3.2,i*.94-.8,0,5,2.4,17,'rock')
       for(let j=0;j<4;j++)
-        p.add((i+j)%2 ? 0x7db43a : 0x92c647,3.6+i*3.2,i*.94+.46,j*3.4-5,3,1.6,4.4,'ball')
+        p.add((i+j)%2 ? 0x7db43a : 0x92c647,3.6+i*3.2,i*.94+.46,j*3.4-5,3,1.6,4.4,'rock')
     }
-    p.add(0x43745f,22,2,1,18,19,20,'cone')
-    for(let i=0;i<2;i++)p.add(0x205e42,6+i*4,4,2*i,3,6,3,'cone')
+    p.add(0x43745f,22,2,1,18,19,20,'rock')
   } else if(key==='ciwidey') {
     p.mark('water').add(0x40d9ca,4,.03,0,8,.15,12,'tube')
-    for(let j=0;j<4;j++)p.add(j%2?0x797080:0x605365,11+j*2,2,0,8,10+j*3,12,'ball')
-    p.add(0xf9e675,2,.18,4,2,.85,1.4,'ball')
+    for(let j=0;j<4;j++)p.add(j%2?0x797080:0x605365,11+j*2,2,0,8,10+j*3,12,'rock')
+    p.add(0xf9e675,2,.18,4,2,.85,1.4,'rock')
   } else {
     p.mark('water').add(key==='garut'?0x33bcbc:0x439bae,23,-.26,0,40,.5,15)
     foamLines(p,7,-4)
     if(key==='ocean') {
       p.mark('water').add(0x388fa5,3,-.23,0,7.4,.46,15)
       foamLines(p,2,-6)
-      p.add(stone,11,.55,3,3,3.4,4,'ball')
+      p.add(stone,11,.55,3,3,3.4,4,'rock')
     } else if(key==='ratu') {
-      p.add(stone,6,1,-3,6.6,8,9,'ball')
+      p.add(stone,6,1,-3,6.6,8,9,'rock')
       hut(p,3.1,3,true)
     } else {
-      palm(p,1,1)
-      p.add(stone,10,.55,2,3,3,4,'ball')
+      p.add(stone,10,.55,2,3,3,4,'rock')
     }
   }
   return p.mesh()
@@ -92,9 +108,9 @@ function diorama(id: Spot) {
     if(z>0 && Math.abs(x)<24)continue
     if (lake||crater||i<4||i>14) {
       p.add(crater ? 0x756878 : lake ? 0x558559 : 0x725466,x,0,z,
-        19,13+7*Math.sin(i*4),18,crater?'ball':'cone')
+        19,13+7*Math.sin(i*4),18,'rock')
     }
-    p.add(foam,x*.53,-.17,z*.55,3+i%4,.03,.2,'ball')
+    p.add(foam,x*.53,-.17,z*.55,3+i%4,.03,.2,'rock')
   }
   // Area parkir tersambung ke ujung jalan, sepuluh meter di depan garis.
   p.add(crater?0x877e83:wood,0,-.25,3,14,.4,15)
@@ -106,28 +122,28 @@ function diorama(id: Spot) {
   if(lake || id==='ratu') {
     for(let i=0;i<23;i++)p.add(i%2?wood:cane,0,-.05,-5-i*.53,3.5,.16,.5)
     if(lake) {
-      p.add(0xb93226,-3.7,.03,-7,2.3,1.12,5.8,'ball',0,.45)
-        .add(creamDeck,-3.7,.46,-7,1.84,.35,4.74,'ball',0,.45)
+      p.add(0xb93226,-3.7,.03,-7,2.3,1.12,5.8,'round',0,.45)
+        .add(creamDeck,-3.7,.46,-7,1.84,.35,4.74,'round',0,.45)
         .add(wood,-3.7,2.3,-7,.105,4.6,.105,'tube')
         .add(creamDeck,-3.08,2.68,-7,2.15,3.6,.23,'cone')
     } else {
       p.add(wood,6,-.06,-7,6,.15,9)
       hut(p,5.9,-8.6,true)
-      p.add(stone,-10,1,-9,10,12,9,'ball')
+      p.add(stone,-10,1,-9,10,12,9,'rock')
       foamLines(p,-6,-10)
     }
   } else if(crater) {
     p.add(stone,0,.05,-7,8,.4,6,'tube')
     for(let i=0;i<10;i++) {
       const a=i*.33
-      p.add(0xf5d345,8*Math.cos(a),.3,-5-6*Math.sin(a),2,1.5,2,'ball')
+      p.add(0xf5d345,8*Math.cos(a),.3,-5-6*Math.sin(a),2,1.5,2,'rock')
     }
   } else {
     p.add(wood,-6,-.06,-7,6,.15,9)
     hut(p,-5.9,-8.6,false)
-    palm(p,5,-7)
-    p.add(stone,3,1,-10,4,9,5,'ball',0,0,.26)
-      .add(0x875745,5,1,-10,3,5.5,3,'ball')
+
+    p.add(stone,3,1,-10,4,9,5,'rock',0,0,.26)
+      .add(0x875745,5,1,-10,3,5.5,3,'rock')
       .add(0xffd57c,0,-.46,-4,21,.65,16,'tube')
     foamLines(p,-5,-10)
   }
@@ -135,7 +151,7 @@ function diorama(id: Spot) {
 }
 const creamDeck=0xffe6ac
 
-export function createScenery(scene:T.Scene,surfaces:Surfaces,sky:T.Color) {
+export function createScenery(scene:T.Scene,surfaces:Surfaces,sky:T.Color,assets:Models={}) {
   const stock=new T.Group()
   stock.visible=false
   scene.add(stock)
@@ -147,15 +163,26 @@ export function createScenery(scene:T.Scene,surfaces:Surfaces,sky:T.Color) {
   }))
   const posts = new Parts().add(stone,0,.52,0,.18,1.16,.18)
     .add(0xffcd44,0,.98,0,.22,.34,.23).mesh()
+  const palm=assets.palm??tree(false), pine=assets.pine??tree(true)
+  function plant(parent:T.Object3D,source:T.Object3D,x:number,y:number,z:number){
+    const obj=source.clone()
+    obj.position.set(x,y,z)
+    parent.add(obj)
+    return obj
+  }
   const pool=Array.from({length:28},(_,i)=>{
     const a=posts.clone(), b=posts.clone(), pole=posts.clone()
     scene.add(a,b,pole)
     const bulb=i%2?emitter(scene,0,0,0,.55,.52,0xffb731):null
-    return {a,b,pole,bulb}
+    const trees=[a,b].map(parent=>({
+      palm:plant(parent,palm,1.85,0,1),pine:plant(parent,pine,5,1,2),
+    }))
+    return {a,b,pole,bulb,trees}
   })
   const destinations=Object.keys(spots).map(key=>{
     const obj=diorama(key as Spot)
     surfaces.finish(obj,'deck')
+    if(key==='garut')plant(obj,palm,5,0,-7)
     if(key==='ratu')for(let j=-2;j<=2;j++)
       emitter(obj,5.9+j*.74,2.38,-6.86,.35,.48,0xffb731)
     scene.add(obj)
@@ -170,7 +197,7 @@ export function createScenery(scene:T.Scene,surfaces:Surfaces,sky:T.Color) {
   })
   const fog=(scene.fog as T.FogExp2).color
   const sunset=new T.Color(0xff743e), haze=new T.Color(0xffac63)
-  const wave=new Parts().add(foam,0,0,0,3,.04,.26,'ball').mesh()
+  const wave=new Parts().add(foam,0,0,0,3,.04,.26,'rock').mesh()
   const waves=Array.from({length:12},()=>{
     const obj=wave.clone()
     scene.add(obj)
@@ -189,7 +216,7 @@ export function createScenery(scene:T.Scene,surfaces:Surfaces,sky:T.Color) {
     fog.lerp(haze,.78*dusk)
     shoulder.copy(first[2]).lerp(second[2],t)
     const base=Math.floor(s.distance/13)-1
-    pool.forEach(({a,b,pole,bulb},i)=>{
+    pool.forEach(({a,b,pole,bulb,trees},i)=>{
       const index=base+Math.floor(i/2), z=index*13, side=i%2===0?-1:1
       const edge=shoulderX(z,side,s.choices)??side*widthAt(z)/2
       const x=roadCenter(z)+edge+side*.86, y=getElevation(z,s)
@@ -201,6 +228,9 @@ export function createScenery(scene:T.Scene,surfaces:Surfaces,sky:T.Color) {
       function set(obj:T.Mesh, key:Biome, scale:number) {
         obj.visible=active && scale>.001
         if(!obj.visible)return
+        const plants=trees[obj===a?0:1]
+        plants.palm.visible=key==='pantai'||key==='garut'
+        plants.pine.visible=key==='pangalengan'||key==='gunung'
         const model=models.get(key==='ratu' && side===-1?'ocean':key)!
         obj.geometry=model.geometry
         obj.material=model.material

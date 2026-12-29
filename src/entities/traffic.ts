@@ -2,13 +2,15 @@ import * as T from 'three'
 import { TIME_LIMIT, VEHICLES } from '../config/constants'
 import type { GameState } from '../state/gameState'
 import { Parts } from './parts'
+import { coach } from './bodywork'
+import type { Models } from '../assets/assetLoader'
 import { rider } from './vehicles'
 import { emitter } from '../renderer/lights'
 import type { Surfaces } from '../renderer/surfaces'
 
 const black=0x1c2030, glass=0x264264, cream=0xfff1ce, axle=Math.PI/2
 function wheel(p:Parts,x:number,z:number,r=.36) {
-  p.add(black,x,r,z,r*2,.24,r*2,'tube',0,0,axle)
+  p.add(black,x,r,z,r*2,.24,r*2,'tyre',0,0,axle)
     .add(0xc9d5d8,x,r,z,r,.27,r,'tube',0,0,axle)
 }
 
@@ -44,9 +46,10 @@ function placard(parent:T.Object3D,y:number,z:number,w:number,h:number) {
   }
 }
 
-export function trafficVehicle(i:number,surfaces:Surfaces) {
+export function trafficVehicle(i:number,surfaces:Surfaces,models:Models) {
   const {kind,width:w,length:d,height:h,color:c}=VEHICLES[i]
-  const p=new Parts()
+  const p=new Parts(true)
+  const loaded=kind==='bus'?models.bus??coach():kind==='truck'||kind==='angkot'?models[kind]:undefined
   const root=new T.Group()
   let animate: (s:GameState,t:number)=>void=()=>{}
   if(kind==='matic'){
@@ -89,19 +92,22 @@ export function trafficVehicle(i:number,surfaces:Surfaces) {
   }else{
     const van=kind==='bus'||kind==='angkot'
     const cab=van?d:1.65, height=van?h:2.08, center=(cab-d)/2
-    p.add(black,0,.45,0,w*.92,.28,d)
-      .add(c,0,(height+.5)/2,center,w,height-.5,cab)
-      .add(cream,0,height,center,w+.03,.13,cab+.05)
-      .add(glass,0,height-.52,center,w+.025,.74,cab+.025)
-      .add(cream,0,.94,center,w+.04,.12,cab+.04)
-    for(const side of [-1,1]){
-      for(let j=0;j<=Math.round(cab);j++)
-        p.add(c,side*w/2,height-.5,center+cab*(j/Math.round(cab)-.5),.06,.84,.11)
-      for(const z of [-d*.32,d*.32])wheel(p,side*(w/2-.08),z)
-      p.add(0xff2425,side*w*.38,.71,d/2+.02,.29,.22,.08)
-        .add(cream,side*w*.37,.76,-d/2-.03,.32,.21,.08)
+    if(loaded)root.add(loaded)
+    else {
+      p.add(black,0,.45,0,w*.92,.28,d)
+        .add(c,0,(height+.5)/2,center,w,height-.5,cab)
+        .add(cream,0,height,center,w+.03,.13,cab+.05)
+        .add(glass,0,height-.52,center,w+.025,.74,cab+.025)
+        .add(cream,0,.94,center,w+.04,.12,cab+.04)
+      for(const side of [-1,1]){
+        for(let j=0;j<=Math.round(cab);j++)
+          p.add(c,side*w/2,height-.5,center+cab*(j/Math.round(cab)-.5),.06,.84,.11)
+        for(const z of [-d*.32,d*.32])wheel(p,side*(w/2-.08),z)
+        p.add(0xff2425,side*w*.38,.71,d/2+.02,.29,.22,.08)
+          .add(cream,side*w*.37,.76,-d/2-.03,.32,.21,.08)
+      }
+      p.add(0xffcb35,0,.69,d/2+.04,.47,.17,.04)
     }
-    p.add(0xffcb35,0,.69,d/2+.04,.47,.17,.04)
     if(kind==='bus'){
       const colors=[0x36e7ff,0xff4860,0xffce32,0x7cffbb]
       const lights=Array.from({length:6},(_,j)=>emitter(root,(j-2.5)*.343,h-.55,d/2+.06,.3,.155,colors[j%4]))
@@ -109,14 +115,18 @@ export function trafficVehicle(i:number,surfaces:Surfaces) {
     }
     if(!van){
       const bed=d-cab
-      p.add(black,0,.66,cab/2,w,.22,bed)
-      for(const side of [-1,1])p.add(c,side*(w/2-.06),.95,cab/2,.13,.61,bed)
-      p.add(c,0,.95,d/2-.04,w,.61,.1)
+      if(!loaded){
+        p.add(black,0,.66,cab/2,w,.22,bed)
+        for(const side of [-1,1])p.add(c,side*(w/2-.06),.95,cab/2,.13,.61,bed)
+        p.add(c,0,.95,d/2-.04,w,.61,.1)
+      }
       if(kind==='truck'){
-        for(let j=0;j<5;j++)p.add(j%2?0xa25a2f:0xc6813e,0,1+j*.248,cab/2,w+.08,.23,bed)
-        p.mark('warm').add(0x166b6e,0,2.34,cab/2,w+.16,.73,bed+.12)
-          .mark('warm').add(0x2e9896,0,2.69,cab/2,w,.68,bed,'tube')
-        for(let j=0;j<4;j++)p.add(black,0,1.91,cab/2+bed*(j-1.5)/4,w+.2,1.77,.048)
+        if(!loaded){
+          for(let j=0;j<5;j++)p.add(j%2?0xa25a2f:0xc6813e,0,1+j*.248,cab/2,w+.08,.23,bed)
+          p.mark('warm').add(0x166b6e,0,2.34,cab/2,w+.16,.73,bed+.12)
+            .mark('warm').add(0x2e9896,0,2.69,cab/2,w,.68,bed,'tube')
+          for(let j=0;j<4;j++)p.add(black,0,1.91,cab/2+bed*(j-1.5)/4,w+.2,1.77,.048)
+        }
         const update=placard(root,1.61,d/2+.11,w,.94)
         animate=(s,t)=>{
           update(s.quote)
@@ -133,7 +143,10 @@ export function trafficVehicle(i:number,surfaces:Surfaces) {
       }
     }
   }
-  const body=p.mesh(root)
-  if(kind==='truck')surfaces.finish(body,'tarp')
+  if(!loaded)p.mesh(root)
+  root.traverse(o=>{
+    if(o instanceof T.Mesh && o.geometry.hasAttribute('surface')&&!o.userData.imported)
+      surfaces.finish(o,kind==='truck'?'tarp':'body')
+  })
   return {root,update:(s:GameState)=>animate(s,TIME_LIMIT-s.time)}
 }

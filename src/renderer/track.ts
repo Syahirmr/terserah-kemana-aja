@@ -5,6 +5,7 @@ import { SIDES, SPLIT, forkIndex, ribbon } from '../config/forks'
 import type { GameState } from '../state/gameState'
 import { Parts } from '../entities/parts'
 import type { Surfaces } from './surfaces'
+import type { Asphalt } from '../assets/assetLoader'
 
 const white = 0xfff3dc, yellow = 0xffce45, dark = 0x232338
 
@@ -66,7 +67,7 @@ function divider(scene:T.Scene,gate:number){
 
 // Data atribut tetap dialokasikan satu kali. Setiap baris satu meter berbagi
 // profil yang sama dengan fisika, termasuk ruas alternatif sesudah gerbang.
-export function createTrack(scene:T.Scene, surfaces:Surfaces) {
+export function createTrack(scene:T.Scene, surfaces:Surfaces,pbr?:Asphalt) {
   const road=new T.BufferGeometry()
   const colors:number[]=[], indices:number[]=[], rows:number[]=[]
   type Point={z:number,offset:number,h:number,side:number,edge:number}
@@ -86,7 +87,7 @@ export function createTrack(scene:T.Scene, surfaces:Surfaces) {
     const approach=GATES.some(g=>z>=g-APPROACH && z<g-SPLIT)
     if(fork>=0 && z<GATES[fork])strip(z,0,2,0,0,.04,0x86a847)
     for(const side of fork<0 ? [0] : SIDES) {
-      strip(z,side,0,0,0,0,0x52556a)
+      strip(z,side,0,0,0,0,pbr?0xdedfeb:0x52556a)
       for(const edge of SIDES) {
         const inner=side && side!==edge && z<GATES[fork]
         strip(z,side,edge,-.18,.18,.063,Math.floor(z/3)%2 ? white : inner ? dark : 0xe74337)
@@ -105,16 +106,23 @@ export function createTrack(scene:T.Scene, surfaces:Surfaces) {
   const uv=new Float32Array(samples.length*2)
   const normals=new Float32Array(samples.length*3)
   samples.forEach((p,i)=>{
-    uv[i*2]=p.edge===0?i%2:0
+    uv[i*2]=p.edge===0?(i%2)*(pbr?2:1):-1+(i%2)*.02
     uv[i*2+1]=p.z/8
     normals[i*3+1]=1
   })
   road.setAttribute('uv',new T.BufferAttribute(uv,2))
   road.setAttribute('normal',new T.BufferAttribute(normals,3))
-  const grain=surfaces.texture('asphalt')
-  const asphalt=new T.Mesh(road,new T.MeshStandardMaterial({
-    vertexColors:true,map:grain,bumpMap:grain,bumpScale:.024,roughness:.93,roughnessMap:grain,
-  }))
+  const grain=pbr?.color??surfaces.texture('asphalt')
+  const material=new T.MeshStandardMaterial({
+    vertexColors:true,map:grain,roughness:.93,roughnessMap:pbr?.roughness??grain,
+    bumpMap:pbr?null:grain,bumpScale:.024,normalMap:pbr?.normal??null,normalScale:new T.Vector2(.58,.58),
+  })
+  // U negatif khusus cat dan median. Pertahankan kontras dalam satu draw call.
+  if(pbr)material.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',
+      'if(vMapUv.x>=0.) diffuseColor *= texture2D(map,vMapUv);')
+  }
+  const asphalt=new T.Mesh(road,material)
   asphalt.frustumCulled=false
   scene.add(asphalt)
   const ground=new T.PlaneGeometry(220,FINISH-start,1,FINISH-start)

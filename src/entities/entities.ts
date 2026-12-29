@@ -8,29 +8,30 @@ import { trafficVehicle } from './traffic'
 import { forkSlope } from '../config/forks'
 import type { Surfaces } from '../renderer/surfaces'
 import { emitter } from '../renderer/lights'
+import type { Models } from '../assets/assetLoader'
 
-export function createEntities(scene: T.Scene, surfaces:Surfaces) {
+export function createEntities(scene: T.Scene, surfaces:Surfaces,models:Models={}) {
   const bike = new T.Group()
-  const { chassis, wheels, driver, bebe, flame } = vario()
+  const { chassis, wheels, driver, bebe, flame } = vario(models.vario)
   const shadow=surfaces.contact(bike,1.16,2.25)
   chassis.traverse(o=>{
-    if(o instanceof T.Mesh && o!==flame)surfaces.finish(o,wheels.some(w=>w===o)?'rubber':'body')
+    if(o instanceof T.Mesh && o!==flame && !o.userData.imported)surfaces.finish(o,wheels.includes(o)?'rubber':'body')
   })
   for(const side of [-1,1]){
-    const brake=emitter(chassis,side*.155,.815,1.096,.29,.085,0xff0301,1.35)
+    const brake=emitter(chassis,side*.138,.83,1.055,.263,.075,0xff0301,1.35)
     brake.userData.brake=true
     brake.rotation.z=side*.26
   }
   bike.add(chassis)
   scene.add(bike)
   const rivals = VEHICLES.map((v,i) => {
-    const vehicle=trafficVehicle(i,surfaces)
+    const vehicle=trafficVehicle(i,surfaces,models)
     surfaces.contact(vehicle.root,v.width,v.length)
     return vehicle
   })
   rivals.forEach(v=>scene.add(v.root))
-  const rock = new Parts().add(0x664755,0,.53,0,1.72,1.46,1.62,'ball')
-    .add(0x986753,.42,.32,.26,.92,.85,.97,'ball').mesh()
+  const rock = new Parts().add(0x664755,0,.53,0,1.72,1.46,1.62,'rock')
+    .add(0x986753,.42,.32,.26,.92,.85,.97,'rock').mesh()
   surfaces.finish(rock,'rock')
   const rocks = ROCKS.map(() => rock.clone())
   scene.add(...rocks)
