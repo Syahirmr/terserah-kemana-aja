@@ -58,3 +58,30 @@
    - **Angkot Biru**: suka mepet bahu jalan.
 5. **Alur Cerita 3 Babak & Progresi Sunset Real-Time**:
    - Babak 1 (0–550m: jebakan "Terserah"), Babak 2 (550–1150m: banter sesuai rute Gunung/Pantai), Babak 3 (1150–1920m: matahari turun bertahap + langit makin oranye + celetukan 300m terakhir).
+
+## 6. Spesifikasi Fase 4 (12 Teknik Grafis + 3-Layer WebAudio + Bug Audit)
+1. **Toggle Kualitas Grafis (`High` / `Low`) & Mute Audio**:
+   - Tersedia di Menu & Pause (disimpan di `localStorage`). Mode `Low` mematikan post-processing Bloom & Planar Reflection agar tetap 60 FPS di HP/RAM 7.7 GB.
+2. **12 Teknik Grafis Prosedural (Anti-Plastik, 0 Aset Eksternal, Tekstur <= 512px)**:
+   - **Tier 1 (Selalu Aktif)**:
+     1) **ACES Filmic Tone Mapping** (`ACESFilmicToneMapping` + `SRGBColorSpace`).
+     2) **Sky Gradient & Sun Halo Shader** (langit sunset halus menyatu dengan progresi matahari turun).
+     3) **Procedural Noise Textures** (`CanvasTexture` <= 512px: aspal berbutir + jejak ban gelap, pasir/rumput/abu vulkanik).
+     4) **Procedural Normal / Bump Maps** (retakan tebing/batu, tekstur kasar aspal & papan kayu dermaga).
+     5) **Roughness Map** (kontras bodi Vario/knalpot mengilap vs ban karet/batu matte).
+     6) **Fresnel Rim Light** (cahaya tepi keemasan sunset pada Vario, pemain & Bebe).
+     7) **Soft Contact AO** (bayangan kontak gradasi lembut menempel kontur elevasi di bawah setiap kendaraan).
+   - **Tier 2 (Optimalisasi Atmosfer)**:
+     8) **Selective Emissive Bloom** (`EffectComposer` + `UnrealBloomPass` threshold tinggi pada Mode `High` untuk api Nitro biru, lampu rem Vario, strobo Bus, sein Emak-Emak, & lampu warung; Mode `Low` pakai additive glow sprite ringan).
+     9) **Fake Subsurface Scattering (SSS)** (pendar hangat tembus cahaya di terpal Truk & atap warung menghadap matahari).
+     10) **Volumetric Sunset Fog & Light Shafts** (`FogExp2` selaras sunset + kerucut sinar matahari tipis + partikel debu/percikan air).
+     11) **Animated Water Caustics** (pola kaustik 2D bergerak di permukaan air Ciwidey, Pangalengan, Pelabuhan Ratu, & Pantai Garut).
+   - **Tier 3 (Zone-Scoped, Khusus Mode `High`)**:
+     12) **Planar Reflection** (`Reflector` resolusi 0.5x yang HANYA aktif saat memasuki zona perairan/pantai dan mati otomatis di Mode `Low`).
+3. **3-Layer Procedural WebAudio (`src/audio/soundEngine.ts`, 0 File MP3/WAV)**:
+   - Unlock aman pada interaksi klik/tap pertama + tombol Mute di HUD/Pause.
+   - **Layer 1 (Mesin Vario & Nitro)**: Pitch osilator dinamis mengikuti kecepatan + efek suara gaspol Nitro & lompat ramp.
+   - **Layer 2 (Ambience Biome)**: Deru angin sesuai kecepatan + nuansa ombak (rute Pantai) atau angin gunung (rute Gunung).
+   - **Layer 3 (BGM Arcade Prosedural)**: Synth bassline/arpeggio ringan (tempo naik halus di Babak 3, berubah santai saat Postcard Ending) + SFX near-miss, pilih pertigaan, tabrakan, dan kemenangan.
+4. **Audit Bug Mandiri (`BUG_LOG.md`)**:
+   - Agent wajib mencatat alur, edge-case, atau bug visual/fisika/UI yang masih ditemukan atau rawan rusak ke `BUG_LOG.md` (dikelompokkan: Kritis / Sedang / Minor + file terkait) untuk bahan beres-beres di Fase 5.
