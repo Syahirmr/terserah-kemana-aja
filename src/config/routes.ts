@@ -1,0 +1,64 @@
+import { FINISH, TRACK_WIDTH } from './constants'
+
+export const GATES = [550, 1150] as const
+export const APPROACH = 150
+export const RAMPS = [310, 820, 1530] as const
+export const RAMP_LENGTH = 9
+export const LIP = 1.05
+
+export const spots = {
+  pangalengan: { name: 'Pangalengan', place: 'Danau Cileunca', quote: 'Katanya mau ngeteh, kok malah naik perahu?' },
+  ciwidey: { name: 'Ciwidey', place: 'Kawah Belerang', quote: 'Aku yang deg-degan, kok kawahnya yang ngebul?' },
+  ratu: { name: 'Pelabuhan Ratu', place: 'Dermaga Sunset', quote: 'Ratunya udah sampai. Rajanya pesenin es kelapa, ya!' },
+  garut: { name: 'Pantai Garut', place: 'Gazebo Karang', quote: 'Udah sejauh ini, dodol buat Mama mana?' },
+} as const
+export type Spot = keyof typeof spots
+export type Region = 'gunung' | 'pantai'
+export type Biome = 'start' | Region | Spot
+export type Route = { region: Region | null, spot: Spot | null }
+export const options = {
+  start: ['gunung', 'pantai'],
+  gunung: ['pangalengan', 'ciwidey'],
+  pantai: ['ratu', 'garut'],
+} as const
+export function routeName(id: Region | Spot) {
+  return id === 'gunung' ? 'Gunung' : id === 'pantai' ? 'Pantai' : spots[id].name
+}
+export const smooth = (x: number) => {
+  const t = Math.min(1, Math.max(0, x))
+  return t * t * (3 - 2 * t)
+}
+
+export function widthAt(z: number) {
+  let w = TRACK_WIDTH
+  for (const gate of GATES)
+    w += 3 * smooth((z - gate + APPROACH) / 75) * (1 - smooth((z - gate) / 65))
+  return w
+}
+
+// Integral smoothstep. Perubahan gradien dimulai dengan ketinggian dan kemiringan
+// yang sama di kedua sisi gerbang. Area parkir terakhir datar.
+function rise(z: number, start: number, length: number) {
+  const t = (z - start) / length
+  return t <= 0 ? 0 : t >= 1 ? z - start - length / 2 : length * t ** 3 * (1 - t / 2)
+}
+const grades: Record<Spot, number> = { pangalengan: 0.043, ciwidey: 0.087, ratu: -0.035, garut: -0.092 }
+export function getElevation(z: number, route: Route) {
+  z = Math.min(z, FINISH - 20)
+  const start = GATES[0], split = GATES[1]
+  const a = !route.region ? 0 : route.region === 'gunung' ? 0.075 : -0.067
+  const b = route.spot ? grades[route.spot] : a
+  const end = FINISH - 120
+  const wave = (2.2 * Math.sin(z / 66) - 0.82 * Math.sin(z / 31)) * (1 - smooth((z - end) / 100))
+  return wave + a * rise(z, start, APPROACH) + (b - a) * rise(z, split, APPROACH) - b * rise(z, end, 100)
+}
+export function slopeAt(z: number, route: Route) {
+  return (getElevation(z + 1, route) - getElevation(z - 1, route)) / 2
+}
+export function rampHeight(z: number) {
+  for (const lip of RAMPS) {
+    const t = (z - lip + RAMP_LENGTH) / RAMP_LENGTH
+    if (t >= 0 && t < 1) return t * LIP
+  }
+  return 0
+}

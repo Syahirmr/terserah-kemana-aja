@@ -46,16 +46,16 @@ h1, h2, button, .stat, .goal, .gauge, .ribbon, #remaining {
   font-style: italic;
   font-weight: 1000;
 }
-#menu, #race { background: linear-gradient(0deg, #101123ec, #16162799 13%, transparent 30%); }
+#menu, #race { background: linear-gradient(0deg, #101123ec, #16162799 13%, transparent 34%); }
 .brand {
   position: absolute;
-  top: max(7.6cqh, env(safe-area-inset-top));
+  top: max(8.6cqh, env(safe-area-inset-top));
   left: 50%;
   transform: translateX(-50%) rotate(-6deg);
   text-align: center;
 }
 h1 {
-  font-size: min(21cqw, 10.8cqh);
+  font-size: min(14.2cqw, 7.65cqh);
   line-height: .82;
   letter-spacing: -.085em;
   -webkit-text-stroke: .105em var(--ink);
@@ -63,12 +63,12 @@ h1 {
   filter: drop-shadow(0 .075em var(--ink));
 }
 h1 span { display: block; transform: scaleX(1.09) skewX(-4deg); }
-h1 span + span { color: var(--gold); font-size: 1.09em; }
+h1 span + span { color: var(--gold); font-size: .99em; }
 .ribbon {
   display: inline-block;
   background: #e9342c;
   padding: .32em 1.15em;
-  font-size: min(4.25cqw, 2.35cqh);
+  font-size: min(3.7cqw, 2.05cqh);
   letter-spacing: .09em;
   margin-top: .78em;
   box-shadow: 0 .22em var(--ink);
@@ -159,7 +159,7 @@ h1 span + span { color: var(--gold); font-size: 1.09em; }
 #gas.active { background: #8dffff; filter: none; opacity: 1; transform: scale(.95); }
 #reaction {
   position: absolute;
-  top: 27%;
+  top: 30%;
   left: 50%;
   transform: translateX(-50%) rotate(-4deg);
   background: var(--paper);
@@ -177,3 +177,95 @@ h1 span + span { color: var(--gold); font-size: 1.09em; }
 h2 { margin-top: 5cqw; font-size: 13cqw; letter-spacing: -.065em; }
 #result { margin: 2cqw 0 5cqw; font-size: 4cqw; font-weight: 700; }
 .card .primary { width: 86%; font-size: 6.5cqw; }
+.brand { white-space: nowrap; }
+.badge {
+  display: inline-block;
+  padding: .48em 1em;
+  border-radius: 4em;
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 800;
+  font-size: 3.45cqw;
+}
+.badge::before { content: '★'; color: var(--gold); margin-right: .5em; }
+#collection { margin-bottom: 1.35cqh; }
+#fork, #toast {
+  position: absolute;
+  top: calc(max(3.2cqh, env(safe-area-inset-top)) + 25cqw);
+  left: 4%;
+  width: 92%;
+  text-align: center;
+  font: 900 3.35cqw Arial, sans-serif;
+  text-transform: uppercase;
+}
+#fork { display: flex; gap: 1cqw; }
+#fork div {
+  background: #00563c;
+  border: .5cqw solid white;
+  border-radius: 1.6cqw;
+  width: 50%;
+  padding: 2.8cqw 0;
+  box-shadow: 0 .9cqw #102d25;
+}
+#fork .selected { background: #007055; border-color: var(--gold); color: #ffea7d; }
+#toast {
+  left: 50%;
+  transform: translateX(-50%) skewX(-7deg);
+  background: var(--ink);
+  color: var(--gold);
+  padding: .75em 1.2em;
+  width: max-content;
+  font-size: 4cqw;
+}
+.home {
+  display: block;
+  margin: 1.8cqh auto 0;
+  background: none;
+  color: var(--paper);
+  font-size: 3.9cqw;
+  padding: .5em 1.5em;
+}
+#postcard { animation: arrive .55s .9s both ease-out; }
+@keyframes arrive { from { opacity: 0; transform: translateY(3cqh); } }
+.photo, .caption {
+  position: absolute;
+  left: 5%;
+  width: 90%;
+  border: 2.4cqw solid #fff8e9;
+}
+.photo {
+  top: 6%;
+  height: 48%;
+  border-bottom: none;
+  box-shadow: 0 0 0 110vmax #15172adc;
+}
+.photo span {
+  position: absolute;
+  left: -3%;
+  top: 6%;
+  padding: .4em 1em;
+  color: var(--ink);
+  background: var(--gold);
+  font: italic 1000 5cqw 'Arial Black', Arial, sans-serif;
+  transform: rotate(-6deg);
+  box-shadow: 0 .6cqw var(--ink);
+}
+.caption {
+  top: 53.9%;
+  height: 27%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  align-items: center;
+  background: #fff8e9;
+  text-align: center;
+  color: var(--ink);
+}
+#destination { font-size: 3.4cqw; text-transform: uppercase; letter-spacing: .16em; color: #af422c; }
+#place { font-size: 7.3cqw; margin: 0; line-height: 1; }
+#quote { font: italic 600 3.75cqw/1.15 Georgia, serif; max-width: 92%; }
+#stats { font-weight: 700; font-size: 3.5cqw; }
+.postActions { position: absolute; width: 100%; top: 82.7%; text-align: center; }
+.postActions .primary { font-size: 5.5cqw; }
+.postActions .home { margin-top: 1cqh; }
+@media (prefers-reduced-motion: reduce) { #postcard { animation: none; } }

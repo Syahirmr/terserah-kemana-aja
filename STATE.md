@@ -1,9 +1,21 @@
 # STATE.md
 
-- **Fase saat ini** — Fase 3A Playable Greybox telah diimplementasikan. Verifikasi browser masih tertunda.
-- **Implementasi** — Sprint 1.920 m dengan batas 72 detik, auto-gas, kemudi sentuh dan keyboard, Nitro, lima rival, batu, tabrakan, near-miss, slipstream, peringkat, jeda, menang/kalah, dan restart tanpa reload. Tanpa audio atau shader Fase 4.
-- **Skill lokal** — Penulisan ke `.agents/` ditolak oleh sandbox. `threejs-skills.zip` berisi dua skill dari cesartevisual/threejs-skills dalam struktur `.agents/skills/` berikut lembar profiling dan lisensi. Belum terpasang. Skill audio ditunda.
-- **Lulus** — `npm run typecheck`, `npx tsc --noEmit`, dan `npm run build`. Vite memberi peringatan ukuran chunk JS di atas 500 kB.
-- **Uji simulasi** — 100 putaran dengan reset bersih (50 menang, 50 kalah), pause/resume, batas trek, AABB, near-miss, Nitro, input melalui EventTarget. Uji scene Three.js dengan renderer tiruan menunjukkan jumlah objek stabil selama 50 reset dan 57/57 resource menerima dispose.
-- **Verifikasi tersisa** — Vite menyala, tetapi koneksi HTTP lokal timeout dan browser sesi memblokir file lokal. Buka `vario-qa.html` di browser yang mendukung WebGL2 dan tekan Uji. Halaman uji memakai bundel lokal pada iframe 390×844 dan mempercepat simulasi untuk menguji empat balapan. Periksa juga permainan normal di server dev, input sentuh, tampilan, konsol dan stabilitas resource GPU setelah restart.
-- **Berikutnya** — Tutup verifikasi Fase 3A sebelum mengerjakan konten Fase 3B.
+## Fase 3B selesai — TERSERAH KAMU AJA
+
+- Sprint 1.920 m dalam 72 detik. Vario, dua pengendara dan lima rival dibuat secara prosedural. Kontrol sentuh, keyboard, Nitro, slipstream, near-miss, jeda, kalah dan restart tersedia.
+- Gerbang di 550 m dan 1.150 m memilih rute dari posisi lateral motor. Peringatan muncul 150 m sebelumnya. Elevasi, warna dan properti mengikuti pilihan rute.
+- Ramp di 310 m, 820 m dan 1.530 m memberi 15 poin Nitro saat mendarat, maksimum 100.
+- Pangalengan, Ciwidey, Pelabuhan Ratu dan Pantai Garut memiliki diorama, kamera orbit dan kartu kemenangan masing-masing. Koleksi disimpan pada kunci localStorage `vario-rush.spots.v1`.
+- Panduan lokal `threejs-game` dan `threejs-performance` sudah dibaca. Tidak ada aset eksternal, WebAudio atau post-processing Fase 4.
+
+## Verifikasi
+
+- `npm run typecheck`, `npx tsc --noEmit` dan `npm run build` lulus. Vite memperingatkan ukuran chunk JS 573,66 kB (147,35 kB gzip).
+- `node tests/phase3b.mjs` lulus untuk empat destinasi dengan dan tanpa Nitro, elevasi, tiga ramp, bonus, koleksi, jeda, menang, kalah dan reset.
+- Edge headless dengan WebGL 2 perangkat lunak pada viewport 390×844. Kontrol sentuh, GASPOL, jeda, lanjut, kalah dan restart lulus. Simulasi dipercepat melalui modul fisika asli untuk 12 kemenangan dengan restart. Koleksi tetap 4/4 setelah reload. Tidak ada error konsol, runtime atau WebGL.
+- Setelah pemanasan, tiga siklus empat rute tetap memakai 47 geometri, 7 tekstur, 7 program dan 1 kanvas. Uji terpisah pada scene setelah reload memverifikasi dispose untuk 99/99 resource yang terdaftar. Angka ini tidak mengukur seluruh memori GPU atau performa ponsel fisik.
+- Server Vite untuk pengujian ditutup. Untuk bermain, jalankan `npm run dev` dari root proyek. Berkas lama `vario-qa.html` merupakan snapshot Fase 3A.
+
+## Berikutnya
+
+Fase 4 belum dimulai.

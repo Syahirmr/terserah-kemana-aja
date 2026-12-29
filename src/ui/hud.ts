@@ -1,18 +1,21 @@
 import { BOOST_COST, FINISH, TIME_LIMIT } from '../config/constants'
 import { gaspol, type GameState } from '../state/gameState'
+import { APPROACH, GATES, options, routeName, spots } from '../config/routes'
+import { badge } from '../state/collection'
 
 const chevrons = '<svg viewBox="0 0 32 24" aria-hidden="true"><path d="M1 2h8l8 10-8 10H1l8-10zm14 0h8l8 10-8 10h-8l8-10z"/></svg>'
 const bolt = '<svg viewBox="0 0 24 28" aria-hidden="true"><path d="M13 0h10l-9 11h7L5 28l4-13H2z"/></svg>'
 const distance = new Intl.NumberFormat('id-ID').format(FINISH)
 
-export function createHud(root: HTMLElement, start: () => void, pause: () => void) {
+export function createHud(root: HTMLElement, start: () => void, pause: () => void, menu: () => void) {
   root.innerHTML = `
     <section id="menu">
       <div class="brand">
-        <h1><span>VARIO</span><span>RUSH</span></h1>
-        <div class="ribbon">NGEJAR SUNSET</div>
+        <h1><span>TERSERAH</span> <span>KAMU AJA</span></h1>
+        <div class="ribbon">BALAPAN NENTUIN TUJUAN</div>
       </div>
       <div class="actions">
+        <p id="collection" class="badge"></p>
         <p class="goal">${distance} M <i></i> ${TIME_LIMIT} DETIK</p>
         <button class="primary" id="start">MULAI ${chevrons}</button>
         <p class="hint touch">Geser untuk belok · Ketuk GASPOL untuk Nitro</p>
@@ -27,6 +30,8 @@ export function createHud(root: HTMLElement, start: () => void, pause: () => voi
       </div>
       <div class="track"><div id="progress"></div><i></i></div>
       <div id="remaining"></div>
+      <div id="fork" hidden><div id="left"></div><div id="right"></div></div>
+      <div id="toast" role="status" hidden></div>
       <div id="reaction" role="status" hidden></div>
       <div class="dash">
         <div class="gauge">
@@ -37,6 +42,20 @@ export function createHud(root: HTMLElement, start: () => void, pause: () => voi
         <button id="gas">${bolt} GASPOL</button>
       </div>
     </section>
+    <section id="postcard" hidden>
+      <div class="photo"><span>MENANG!</span></div>
+      <div class="caption">
+        <strong id="destination"></strong>
+        <h2 id="place"></h2>
+        <p id="stats"></p>
+        <p id="quote"></p>
+        <b id="saved" class="badge"></b>
+      </div>
+      <div class="postActions">
+        <button id="replay" class="primary">MAIN LAGI ${chevrons}</button>
+        <button class="home">MENU</button>
+      </div>
+    </section>
     <section id="dialog" hidden>
       <div class="card">
         <div class="checker"></div>
@@ -44,16 +63,19 @@ export function createHud(root: HTMLElement, start: () => void, pause: () => voi
         <p id="result"></p>
         <button id="resume" class="primary">LANJUT ${chevrons}</button>
         <button id="again" class="primary">MAIN LAGI ${chevrons}</button>
+        <button class="home">MENU</button>
       </div>
     </section>`
   const get = (id: string) => root.querySelector<HTMLElement>('#' + id)!
   const gas = get('gas') as HTMLButtonElement
-  get('start').onclick = get('again').onclick = start
+  get('start').onclick = get('again').onclick = get('replay').onclick = start
+  root.querySelectorAll<HTMLButtonElement>('.home').forEach(btn=>btn.onclick=menu)
   get('pause').onclick = get('resume').onclick = pause
   gas.onclick = gaspol
   const rank = get('rank'), time = get('time'), remaining = get('remaining')
   const speed = get('speed'), amount = get('amount'), nitro = get('nitro')
   const progress = get('progress'), reaction = get('reaction')
+  const fork=get('fork'), left=get('left'), right=get('right'), toast=get('toast')
   let previous = ''
   function label(element: HTMLElement, value: string) {
     if (element.textContent !== value) element.textContent = value
@@ -63,17 +85,39 @@ export function createHud(root: HTMLElement, start: () => void, pause: () => voi
       previous = s.phase
       const paused = s.phase === 'PAUSED'
       const over = s.phase === 'GAMEOVER'
+      const victory = over && s.won && s.spot
+      get('collection').textContent = badge()
+      get('postcard').hidden = !victory
+      if (victory) {
+        const dest = spots[victory]
+        get('destination').textContent = dest.name
+        get('place').textContent = dest.place
+        get('stats').textContent = (TIME_LIMIT-s.time).toFixed(2) + ' detik · Posisi ' + s.rank + '/6'
+        get('quote').textContent = 'Bebe: “' + dest.quote + '”'
+        get('saved').textContent = badge()
+      }
       get('menu').hidden = s.phase !== 'MENU'
       get('race').hidden = s.phase !== 'PLAYING'
-      get('dialog').hidden = !(paused || over)
+      get('dialog').hidden = !!victory || !(paused || over)
       get('resume').hidden = !paused
       get('again').hidden = !over
-      get('title').textContent = paused ? 'JEDA' : s.won ? 'MENANG!' : 'KALAH!'
+      get('title').textContent = paused ? 'JEDA' : 'KALAH!'
       get('result').textContent = paused ? 'Balapan dijeda' :
-        `${s.won ? 'Sampai sebelum senja' : 'Waktu habis'} · Posisi ${s.rank}/6`
-      if (paused || over) get(paused ? 'resume' : 'again').focus({ preventScroll: true })
+        `Waktu habis · Posisi ${s.rank}/6`
+      if (paused || over) get(paused ? 'resume' : victory ? 'replay' : 'again').focus({ preventScroll: true })
     }
     if (s.phase !== 'PLAYING') return
+    const gate = s.region ? GATES[1] : GATES[0]
+    fork.hidden = !!s.spot || s.distance < gate-APPROACH
+    if (!fork.hidden) {
+      const [a,b]=options[s.region ?? 'start']
+      label(left,'← '+routeName(a)+(s.region?'':' (nanjak)'))
+      label(right,routeName(b)+(s.region?'':' (mudun)')+' →')
+      left.classList.toggle('selected',s.x<0)
+      right.classList.toggle('selected',s.x>=0)
+    }
+    toast.hidden=s.toastTime<=0
+    label(toast,s.toast)
     const seconds = Math.ceil(s.time)
     label(time, '0' + Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0'))
     time.classList.toggle('urgent', seconds <= 10)

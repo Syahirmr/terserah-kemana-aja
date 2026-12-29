@@ -7,11 +7,11 @@ import { game, resetGame, togglePause } from './state/gameState'
 import { createHud } from './ui/hud'
 
 const app = document.querySelector<HTMLElement>('#app')!
-app.innerHTML = '<canvas aria-label="Lintasan Vario Rush"></canvas><div id="hud"></div>'
+app.innerHTML = '<canvas aria-label="Lintasan Terserah Kamu Aja"></canvas><div id="hud"></div>'
 const canvas = app.querySelector('canvas')!
 const renderer = createRenderer(canvas)
 const input = createInput(canvas, pause, start)
-const hud = createHud(document.getElementById('hud')!, start, pause)
+const hud = createHud(document.getElementById('hud')!, start, pause, menu)
 const events = new AbortController()
 const options = { signal: events.signal }
 let lastFrame = 0
@@ -25,6 +25,14 @@ function refresh() {
 function start() {
   input.clear()
   resetGame()
+  lastFrame = 0
+  refresh()
+}
+
+function menu() {
+  input.clear()
+  resetGame()
+  game.phase = 'MENU'
   lastFrame = 0
   refresh()
 }
@@ -51,8 +59,8 @@ window.addEventListener('resize', () => {
 }, options)
 
 function frame(now: number) {
+  const rawDt = lastFrame ? (now - lastFrame) / 1000 : 0
   if (game.phase === 'PLAYING') {
-    const rawDt = lastFrame ? (now - lastFrame) / 1000 : 0
     let dt = Math.min(rawDt, MAX_DT)
     // Substep pendek agar benturan tetap terdeteksi saat frame terlambat.
     while (dt > 0) {
@@ -61,6 +69,9 @@ function frame(now: number) {
       dt -= slice
     }
     refresh()
+  } else if (game.won && !document.hidden) {
+    game.victoryTime += Math.min(rawDt, MAX_DT)
+    renderer.draw(game)
   }
   lastFrame = now
   request = requestAnimationFrame(frame)
