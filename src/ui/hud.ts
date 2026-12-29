@@ -3,14 +3,19 @@ import { gaspol, type GameState } from '../state/gameState'
 import { GATES, options, routeName, spots } from '../config/routes'
 import { SPLIT } from '../config/forks'
 import { badge } from '../state/collection'
+import { settings, toggleSetting } from '../state/settings'
 
 const chevrons = '<svg viewBox="0 0 32 24" aria-hidden="true"><path d="M1 2h8l8 10-8 10H1l8-10zm14 0h8l8 10-8 10h-8l8-10z"/></svg>'
 const bolt = '<svg viewBox="0 0 24 28" aria-hidden="true"><path d="M13 0h10l-9 11h7L5 28l4-13H2z"/></svg>'
 const distance = new Intl.NumberFormat('id-ID').format(FINISH)
 
-export function createHud(root: HTMLElement, start: () => void, pause: () => void, menu: () => void) {
+const speaker='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l6-5v16l-6-5H3z"/><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path class="waves" d="M16 8q4 4 0 8m3-11q7 7 0 14"/><path class="silent" d="m16 9 6 6m0-6-6 6"/></g></svg>'
+const controls='<div class="settings"><button class="quality"></button><button class="sound">'+speaker+'<span></span></button></div>'
+
+export function createHud(root: HTMLElement, start: () => void, pause: () => void, menu: () => void, changed:()=>void) {
   root.innerHTML = `
     <section id="menu">
+      ${controls}
       <div class="brand">
         <h1><span>TERSERAH</span> <span>KAMU AJA</span></h1>
         <div class="ribbon">BALAPAN NENTUIN TUJUAN</div>
@@ -27,7 +32,8 @@ export function createHud(root: HTMLElement, start: () => void, pause: () => voi
       <div class="top">
         <div class="stat"><small>POSISI</small><b id="rank"></b><em>/6</em></div>
         <div class="stat clock"><small>WAKTU</small><b id="time"></b></div>
-        <button id="pause" aria-label="Jeda"><span></span><span></span></button>
+        <div class="quick"><button class="sound" id="mute">${speaker}</button>
+        <button id="pause" aria-label="Jeda"><span></span><span></span></button></div>
       </div>
       <div class="track"><div id="progress"></div><i></i></div>
       <div id="remaining"></div>
@@ -64,6 +70,7 @@ export function createHud(root: HTMLElement, start: () => void, pause: () => voi
         <div class="checker"></div>
         <h2 id="title"></h2>
         <p id="result"></p>
+        ${controls}
         <button id="resume" class="primary">LANJUT ${chevrons}</button>
         <button id="again" class="primary">MAIN LAGI ${chevrons}</button>
         <button class="home">MENU</button>
@@ -71,6 +78,24 @@ export function createHud(root: HTMLElement, start: () => void, pause: () => voi
     </section>`
   const get = (id: string) => root.querySelector<HTMLElement>('#' + id)!
   const gas = get('gas') as HTMLButtonElement
+  const quality=root.querySelectorAll<HTMLButtonElement>('.quality')
+  const sound=root.querySelectorAll<HTMLButtonElement>('.sound')
+  function sync() {
+    quality.forEach(b=>b.textContent='Grafis: '+settings.quality)
+    sound.forEach(b=>{
+      b.classList.toggle('muted',settings.muted)
+      const text=settings.muted?'Unmute':'Mute'
+      b.setAttribute('aria-label',text)
+      const caption=b.querySelector('span')
+      if(caption)caption.textContent=text
+    })
+  }
+  for(const button of [...quality,...sound])button.onclick=()=>{
+    toggleSetting(button.classList.contains('quality')?'quality':'muted')
+    sync()
+    changed()
+  }
+  sync()
   get('start').onclick = get('again').onclick = get('replay').onclick = start
   root.querySelectorAll<HTMLButtonElement>('.home').forEach(btn=>btn.onclick=menu)
   get('pause').onclick = get('resume').onclick = pause
@@ -102,6 +127,7 @@ export function createHud(root: HTMLElement, start: () => void, pause: () => voi
       get('menu').hidden = s.phase !== 'MENU'
       get('race').hidden = s.phase !== 'PLAYING'
       get('dialog').hidden = !!victory || !(paused || over)
+      get('dialog').querySelector<HTMLElement>('.settings')!.hidden=!paused
       get('resume').hidden = !paused
       get('again').hidden = !over
       get('title').textContent = paused ? 'JEDA' : 'KALAH!'

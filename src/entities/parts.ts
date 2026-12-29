@@ -11,6 +11,9 @@ const forms = {
 export class Parts {
   private points: number[] = []
   private colors: number[] = []
+  private surfaces: number[] = []
+  private next: 'warm'|'water'|null=null
+  mark(surface:'warm'|'water'){this.next=surface;return this}
   add(color: number, x: number, y: number, z: number, w: number, h: number, d: number,
     form: keyof typeof forms = 'box', rx = 0, ry = 0, rz = 0) {
     const geometry = forms[form]
@@ -22,7 +25,9 @@ export class Parts {
       v.fromBufferAttribute(positions, index ? index.getX(i) : i).applyMatrix4(matrix)
       this.points.push(v.x, v.y, v.z)
       this.colors.push(tint.r,tint.g,tint.b)
+      this.surfaces.push(Number(this.next==='warm'),Number(this.next==='water'))
     }
+    this.next=null
     return this
   }
 
@@ -30,6 +35,7 @@ export class Parts {
     const geo = new T.BufferGeometry()
     geo.setAttribute('position', new T.Float32BufferAttribute(this.points, 3))
     geo.setAttribute('color', new T.Float32BufferAttribute(this.colors, 3))
+    geo.setAttribute('surface', new T.Float32BufferAttribute(this.surfaces, 2))
     geo.computeVertexNormals()
     const mesh = new T.Mesh(geo, new T.MeshLambertMaterial({vertexColors:true}))
     parent?.add(mesh)

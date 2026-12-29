@@ -3,6 +3,8 @@ import { TIME_LIMIT, VEHICLES } from '../config/constants'
 import type { GameState } from '../state/gameState'
 import { Parts } from './parts'
 import { rider } from './vehicles'
+import { emitter } from '../renderer/lights'
+import type { Surfaces } from '../renderer/surfaces'
 
 const black=0x1c2030, glass=0x264264, cream=0xfff1ce, axle=Math.PI/2
 function wheel(p:Parts,x:number,z:number,r=.36) {
@@ -42,14 +44,7 @@ function placard(parent:T.Object3D,y:number,z:number,w:number,h:number) {
   }
 }
 
-function lamp(parent:T.Object3D,x:number,y:number,z:number,w:number){
-  const light=new T.Mesh(new T.BoxGeometry(w,.155,.08),new T.MeshBasicMaterial())
-  light.position.set(x,y,z)
-  parent.add(light)
-  return light
-}
-
-export function trafficVehicle(i:number) {
+export function trafficVehicle(i:number,surfaces:Surfaces) {
   const {kind,width:w,length:d,height:h,color:c}=VEHICLES[i]
   const p=new Parts()
   const root=new T.Group()
@@ -67,11 +62,11 @@ export function trafficVehicle(i:number) {
     body.position.y=.95
     body.scale.setScalar(.91)
     root.add(body)
-    const signal=lamp(root,-.33,.75,.96,.27)
+    const signal=emitter(root,-.33,.75,.96,.27,.155,0xff9900)
     animate=(s,t)=>{
       const r=s.rivals[i]
       const lit=r.maneuver && r.x<3.35 && Math.floor(t*4)%2===0
-      signal.material.color.setHex(lit?0xffff25:0xb3530c)
+      signal.material.color.setHex(lit?0xffff25:0xb3530c).multiplyScalar(lit?6:1)
       signal.scale.setScalar(lit?1.5:1)
     }
   }else if(kind==='bakso'){
@@ -109,8 +104,8 @@ export function trafficVehicle(i:number) {
     p.add(0xffcb35,0,.69,d/2+.04,.47,.17,.04)
     if(kind==='bus'){
       const colors=[0x36e7ff,0xff4860,0xffce32,0x7cffbb]
-      const lights=Array.from({length:6},(_,j)=>lamp(root,(j-2.5)*.343,h-.55,d/2+.06,.3))
-      animate=(_,t)=>lights.forEach((l,j)=>l.material.color.setHex(colors[(j+Math.floor(t*3))%4]))
+      const lights=Array.from({length:6},(_,j)=>emitter(root,(j-2.5)*.343,h-.55,d/2+.06,.3,.155,colors[j%4]))
+      animate=(_,t)=>lights.forEach((l,j)=>l.material.color.setHex(colors[(j+Math.floor(t*3))%4]).multiplyScalar(6))
     }
     if(!van){
       const bed=d-cab
@@ -119,8 +114,8 @@ export function trafficVehicle(i:number) {
       p.add(c,0,.95,d/2-.04,w,.61,.1)
       if(kind==='truck'){
         for(let j=0;j<5;j++)p.add(j%2?0xa25a2f:0xc6813e,0,1+j*.248,cab/2,w+.08,.23,bed)
-        p.add(0x166b6e,0,2.34,cab/2,w+.16,.73,bed+.12)
-          .add(0x2e9896,0,2.69,cab/2,w,.68,bed,'tube')
+        p.mark('warm').add(0x166b6e,0,2.34,cab/2,w+.16,.73,bed+.12)
+          .mark('warm').add(0x2e9896,0,2.69,cab/2,w,.68,bed,'tube')
         for(let j=0;j<4;j++)p.add(black,0,1.91,cab/2+bed*(j-1.5)/4,w+.2,1.77,.048)
         const update=placard(root,1.61,d/2+.11,w,.94)
         animate=(s,t)=>{
@@ -138,6 +133,7 @@ export function trafficVehicle(i:number) {
       }
     }
   }
-  p.mesh(root)
+  const body=p.mesh(root)
+  if(kind==='truck')surfaces.finish(body,'tarp')
   return {root,update:(s:GameState)=>animate(s,TIME_LIMIT-s.time)}
 }

@@ -71,6 +71,11 @@ export function vario() {
   driver.position.set(0,1.02,-.21)
   bebe.position.set(0,1.1,.47)
   chassis.add(driver,bebe)
-  const flame = new Parts().add(0x66faff,.38,.45,1.44,.17,.76,.17,'cone',axle).mesh(chassis)
+  const flame=new T.Mesh(new T.ConeGeometry(.135,.86,8),new T.MeshBasicMaterial({color:0x38ddff}))
+  flame.position.set(.38,.45,1.45)
+  flame.rotation.x=axle
+  flame.material.color.multiplyScalar(7)
+  flame.userData.emitter=true
+  chassis.add(flame)
   return { chassis, wheels, driver, bebe, flame }
 }

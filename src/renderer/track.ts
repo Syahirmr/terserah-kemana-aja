@@ -4,14 +4,16 @@ import { APPROACH, GATES, getElevation, LIP, options, RAMPS, RAMP_LENGTH, RAMP_W
 import { SIDES, SPLIT, forkIndex, ribbon } from '../config/forks'
 import type { GameState } from '../state/gameState'
 import { Parts } from '../entities/parts'
+import type { Surfaces } from './surfaces'
 
 const white = 0xfff3dc, yellow = 0xffce45, dark = 0x232338
 
 function sign(parent: T.Group, text: string, left: boolean, x:number) {
   const canvas = document.createElement('canvas')
-  canvas.width = 768
-  canvas.height = 220
+  canvas.width = 512
+  canvas.height = 147
   const c = canvas.getContext('2d')!
+  c.scale(2/3,2/3)
   c.fillStyle='#00603e'
   c.fillRect(0,0,768,220)
   c.strokeStyle=c.fillStyle='#fffdf3'
@@ -64,7 +66,7 @@ function divider(scene:T.Scene,gate:number){
 
 // Data atribut tetap dialokasikan satu kali. Setiap baris satu meter berbagi
 // profil yang sama dengan fisika, termasuk ruas alternatif sesudah gerbang.
-export function createTrack(scene:T.Scene) {
+export function createTrack(scene:T.Scene, surfaces:Surfaces) {
   const road=new T.BufferGeometry()
   const colors:number[]=[], indices:number[]=[], rows:number[]=[]
   type Point={z:number,offset:number,h:number,side:number,edge:number}
@@ -100,13 +102,27 @@ export function createTrack(scene:T.Scene) {
   road.setIndex(indices)
   road.setAttribute('position',positions)
   road.setAttribute('color',new T.Float32BufferAttribute(colors,3))
-  const asphalt=new T.Mesh(road,new T.MeshBasicMaterial({vertexColors:true}))
+  const uv=new Float32Array(samples.length*2)
+  const normals=new Float32Array(samples.length*3)
+  samples.forEach((p,i)=>{
+    uv[i*2]=p.edge===0?i%2:0
+    uv[i*2+1]=p.z/8
+    normals[i*3+1]=1
+  })
+  road.setAttribute('uv',new T.BufferAttribute(uv,2))
+  road.setAttribute('normal',new T.BufferAttribute(normals,3))
+  const grain=surfaces.texture('asphalt')
+  const asphalt=new T.Mesh(road,new T.MeshStandardMaterial({
+    vertexColors:true,map:grain,bumpMap:grain,bumpScale:.024,roughness:.93,roughnessMap:grain,
+  }))
   asphalt.frustumCulled=false
   scene.add(asphalt)
   const ground=new T.PlaneGeometry(220,FINISH-start,1,FINISH-start)
   ground.rotateX(-Math.PI/2)
   ground.translate(0,0,-(FINISH+start)/2)
-  const shoulder=new T.Mesh(ground,new T.MeshBasicMaterial())
+  const shoulder=new T.Mesh(ground,new T.MeshLambertMaterial({map:surfaces.texture('earth')}))
+  const groundUV=ground.attributes.uv
+  for(let i=0;i<groundUV.count;i++)groundUV.setXY(i,groundUV.getX(i)*32,groundUV.getY(i)*268)
   shoulder.frustumCulled=false
   scene.add(shoulder)
 
@@ -148,6 +164,7 @@ export function createTrack(scene:T.Scene) {
     road.setDrawRange(rows[first],(rows[last]??indices.length)-rows[first])
     ground.setDrawRange((rows.length-last)*6,(last-first)*6)
     shoulder.material.color.copy(tint)
+    shoulder.material.map=surfaces.texture(s.spot==='ciwidey'?'ash':s.region==='pantai'?'sand':s.region?'grass':'earth')
   }
 }
 

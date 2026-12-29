@@ -4,6 +4,8 @@ import { shoulderX } from '../config/forks'
 import { APPROACH, GATES, getElevation, slopeAt, smooth, spots, widthAt, type Biome, type Spot } from '../config/routes'
 import type { GameState } from '../state/gameState'
 import { Parts } from '../entities/parts'
+import type { Surfaces } from './surfaces'
+import { emitter } from './lights'
 
 const wood = 0x995532, cane = 0xf3b764, foam = 0xfff4db, stone = 0x56495b
 const colors: Record<Biome,number[]> = {
@@ -30,7 +32,7 @@ function hut(p:Parts,x:number,z:number,stall:boolean) {
   for(const a of [-1,1]) for(const b of [-1,1])
     p.add(cane,x+a*1.65,1.45,z+b*1.45,.17,3,.17,'tube')
   p.add(wood,x,.26,z,4,.32,3.6)
-    .add(stall ? 0xcf4536 : 0xcb7b36,x,3.54,z,6.4,1.78,5.9,'cone')
+    .mark('warm').add(stall ? 0xcf4536 : 0xcb7b36,x,3.54,z,6.4,1.78,5.9,'cone')
     .add(wood,x,1,z-1.45,3.42,.32,.26)
   if(stall) {
     p.add(wood,x,.9,z+1.42,3.8,1.2,.54)
@@ -57,14 +59,14 @@ function landscape(key: Biome | 'ocean') {
     p.add(0x43745f,22,2,1,18,19,20,'cone')
     for(let i=0;i<2;i++)p.add(0x205e42,6+i*4,4,2*i,3,6,3,'cone')
   } else if(key==='ciwidey') {
-    p.add(0x40d9ca,4,.03,0,8,.15,12,'tube')
+    p.mark('water').add(0x40d9ca,4,.03,0,8,.15,12,'tube')
     for(let j=0;j<4;j++)p.add(j%2?0x797080:0x605365,11+j*2,2,0,8,10+j*3,12,'ball')
     p.add(0xf9e675,2,.18,4,2,.85,1.4,'ball')
   } else {
-    p.add(key==='garut'?0x33bcbc:0x439bae,23,-.26,0,40,.5,15)
+    p.mark('water').add(key==='garut'?0x33bcbc:0x439bae,23,-.26,0,40,.5,15)
     foamLines(p,7,-4)
     if(key==='ocean') {
-      p.add(0x388fa5,3,-.23,0,7.4,.46,15)
+      p.mark('water').add(0x388fa5,3,-.23,0,7.4,.46,15)
       foamLines(p,2,-6)
       p.add(stone,11,.55,3,3,3.4,4,'ball')
     } else if(key==='ratu') {
@@ -82,7 +84,7 @@ function diorama(id: Spot) {
   const p=new Parts()
   const lake=id==='pangalengan', crater=id==='ciwidey'
   const water=crater ? 0x39e5cc : lake ? 0x439899 : 0x258fa4
-  p.add(water,0,-.69,-52,210,1,124)
+  p.mark('water').add(water,0,-.69,-52,210,1,124)
   for(let i=0;i<18;i++){
     const a=i*Math.PI/9, x=34*Math.sin(a), z=34*Math.cos(a)
     // +Z menunjuk ke jalan masuk. Sisakan koridor untuk jalan dan kamera,
@@ -133,24 +135,29 @@ function diorama(id: Spot) {
 }
 const creamDeck=0xffe6ac
 
-export function createScenery(scene:T.Scene) {
+export function createScenery(scene:T.Scene,surfaces:Surfaces,sky:T.Color) {
   const stock=new T.Group()
   stock.visible=false
   scene.add(stock)
   const models=new Map([...Object.keys(colors),'ocean'].map(id=>{
     const obj=landscape(id as Biome | 'ocean')
+    surfaces.finish(obj,'land')
     stock.add(obj)
     return [id,obj]
   }))
   const posts = new Parts().add(stone,0,.52,0,.18,1.16,.18)
     .add(0xffcd44,0,.98,0,.22,.34,.23).mesh()
-  const pool=Array.from({length:28},()=>{
+  const pool=Array.from({length:28},(_,i)=>{
     const a=posts.clone(), b=posts.clone(), pole=posts.clone()
     scene.add(a,b,pole)
-    return {a,b,pole}
+    const bulb=i%2?emitter(scene,0,0,0,.55,.52,0xffb731):null
+    return {a,b,pole,bulb}
   })
   const destinations=Object.keys(spots).map(key=>{
     const obj=diorama(key as Spot)
+    surfaces.finish(obj,'deck')
+    if(key==='ratu')for(let j=-2;j<=2;j++)
+      emitter(obj,5.9+j*.74,2.38,-6.86,.35,.48,0xffb731)
     scene.add(obj)
     return {id:key,obj}
   })
@@ -161,18 +168,8 @@ export function createScenery(scene:T.Scene) {
     scene.add(puff)
     return puff
   })
-  const sky=new T.Color(), fog=(scene.fog as T.Fog).color
+  const fog=(scene.fog as T.FogExp2).color
   const sunset=new T.Color(0xff743e), haze=new T.Color(0xffac63)
-  const horizon=document.createElement('canvas')
-  horizon.width=2
-  horizon.height=128
-  const ctx=horizon.getContext('2d')!
-  const background=new T.CanvasTexture(horizon)
-  background.colorSpace=T.SRGBColorSpace
-  background.generateMipmaps=false
-  background.minFilter=T.LinearFilter
-  scene.background=background
-  let painted=''
   const wave=new Parts().add(foam,0,0,0,3,.04,.26,'ball').mesh()
   const waves=Array.from({length:12},()=>{
     const obj=wave.clone()
@@ -191,19 +188,8 @@ export function createScenery(scene:T.Scene) {
     sky.lerp(sunset,.86*dusk)
     fog.lerp(haze,.78*dusk)
     shoulder.copy(first[2]).lerp(second[2],t)
-    const tint=sky.getHexString()+fog.getHexString()
-    if(tint!==painted) {
-      const gradient=ctx.createLinearGradient(0,0,0,48)
-      gradient.addColorStop(0,sky.clone().multiplyScalar(.73).getStyle())
-      gradient.addColorStop(.55,sky.getStyle())
-      gradient.addColorStop(1,fog.getStyle())
-      ctx.fillStyle=gradient
-      ctx.fillRect(0,0,2,128)
-      background.needsUpdate=true
-      painted=tint
-    }
     const base=Math.floor(s.distance/13)-1
-    pool.forEach(({a,b,pole},i)=>{
+    pool.forEach(({a,b,pole,bulb},i)=>{
       const index=base+Math.floor(i/2), z=index*13, side=i%2===0?-1:1
       const edge=shoulderX(z,side,s.choices)??side*widthAt(z)/2
       const x=roadCenter(z)+edge+side*.86, y=getElevation(z,s)
@@ -225,6 +211,13 @@ export function createScenery(scene:T.Scene) {
       }
       set(a,from,1-mix)
       set(b,to,mix)
+      if(bulb){
+        bulb.visible=active && to==='ratu' && mix>.9
+        if(bulb.visible){
+          b.updateMatrix()
+          bulb.position.set(3.1,2.38,4.82).applyMatrix4(b.matrix)
+        }
+      }
     })
     const endY=getElevation(FINISH,s), endX=roadCenter(FINISH)
     destinations.forEach(({id,obj})=>{

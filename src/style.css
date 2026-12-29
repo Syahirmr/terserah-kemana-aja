@@ -47,6 +47,26 @@ h1, h2, button, .stat, .goal, .gauge, .ribbon, #remaining {
   font-weight: 1000;
 }
 #menu, #race { background: linear-gradient(0deg, #101123ec, #16162799 13%, transparent 34%); }
+.settings, .quick, .sound { display: flex; align-items: center; justify-content: center; gap: 2cqw; }
+.settings button, .quick .sound {
+  min-height: 10.6cqw;
+  border-radius: 2.6cqw;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 3.45cqw;
+  border: .42cqw solid #ffffff45;
+  padding: 0 3cqw;
+}
+.settings .quality { color: var(--gold); }
+.card .settings { margin-bottom: 5cqw; }
+#menu .settings { position: absolute; inset: max(1.4cqh, env(safe-area-inset-top)) 0 auto; }
+#menu .brand { top: max(11cqh, calc(env(safe-area-inset-top) + 15cqw)); }
+.sound svg { width: 5cqw; }
+.sound .silent, .muted .waves { display: none; }
+.muted .silent { display: block; }
+.quick .sound { width: 11cqw; height: 12cqw; padding: 0; transform: skew(-6deg); }
+.quick .sound svg { width: 6cqw; transform: skew(6deg); }
+.quick { gap: 1.4cqw; }
 .brand {
   position: absolute;
   top: max(8.6cqh, env(safe-area-inset-top));

@@ -6,17 +6,31 @@ import { Parts } from './parts'
 import { vario } from './vehicles'
 import { trafficVehicle } from './traffic'
 import { forkSlope } from '../config/forks'
+import type { Surfaces } from '../renderer/surfaces'
+import { emitter } from '../renderer/lights'
 
-export function createEntities(scene: T.Scene) {
+export function createEntities(scene: T.Scene, surfaces:Surfaces) {
   const bike = new T.Group()
   const { chassis, wheels, driver, bebe, flame } = vario()
-  const shadow = new Parts().add(0x353145,0,0,0,1.08,.018,2.42,'tube').mesh(bike)
+  const shadow=surfaces.contact(bike,1.16,2.25)
+  chassis.traverse(o=>{
+    if(o instanceof T.Mesh && o!==flame)surfaces.finish(o,wheels.some(w=>w===o)?'rubber':'body')
+  })
+  for(const side of [-1,1]){
+    const brake=emitter(chassis,side*.155,.815,1.096,.29,.085,0xff2312)
+    brake.rotation.z=side*.26
+  }
   bike.add(chassis)
   scene.add(bike)
-  const rivals = VEHICLES.map((_,i) => trafficVehicle(i))
+  const rivals = VEHICLES.map((v,i) => {
+    const vehicle=trafficVehicle(i,surfaces)
+    surfaces.contact(vehicle.root,v.width,v.length)
+    return vehicle
+  })
   rivals.forEach(v=>scene.add(v.root))
   const rock = new Parts().add(0x664755,0,.53,0,1.72,1.46,1.62,'ball')
     .add(0x986753,.42,.32,.26,.92,.85,.97,'ball').mesh()
+  surfaces.finish(rock,'rock')
   const rocks = ROCKS.map(() => rock.clone())
   scene.add(...rocks)
 
@@ -35,7 +49,9 @@ export function createEntities(scene: T.Scene) {
     const jet = s.boost>0 && !s.won
     const ramp=rampHeight(z,s.x,s.rampX)
     const pitch = s.airborne ? Math.max(-.21,s.vy*.054) : ramp > 0 ? .115 : 0
-    shadow.position.y = .033 + ramp
+    shadow.position.y = .07 + ramp
+    shadow.rotation.x = -Math.PI/2+(ramp>0?.115:0)
+    shadow.material.opacity=.78-lift*.13
     shadow.scale.x = 1 - Math.min(.55,lift*.15)
     chassis.position.y = lift
     chassis.rotation.set(pitch,-s.lateralSpeed*.018*(1-park),s.roll*(1-park),'YXZ')

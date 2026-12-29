@@ -1,23 +1,24 @@
 # STATE.md
 
-## Fase 3B.5 selesai — TERSERAH KAMU AJA
+## Fase 4 selesai — TERSERAH KAMU AJA
 
-- Sprint 1.920 m dalam 72 detik. Kontrol sentuh dan keyboard, Nitro, slipstream, near-miss, jeda dan restart tetap tersedia.
-- Aspal membelah di 430 m dan 1.030 m. Posisi motor saat mencapai ujung median mengunci cabang. Benturan memantulkan motor ke sisi terdekat dan memicu reaksi Bebe. Gerbang di 550 m dan 1.150 m mengaktifkan rute. Jalur terpilih kembali ke tengah dalam 108 m.
-- Tiga ramp satu lajur di 310 m, 820 m dan 1.530 m diacak tiap balapan. Motor melakukan wheelie dan kamera mundur saat melayang. Pendaratan memberi 15 poin Nitro hingga maksimum 100. Batu dan traffic menyingkir dari zona aman 70 m. Banner Nitro dan dialog Bebe memiliki slot terpisah.
-- Lima rival terdiri dari matic bersein kiri yang bergeser ke kanan, truk oleng berpesan acak, bus Telolet, pickup galon dan angkot biru. Abang bakso roda tiga menjadi traffic tambahan agar posisi tetap 1/6 hingga 6/6.
-- Dialog tiga babak mengikuti pilihan rute dan jarak tersisa. Matahari turun sepanjang sprint dan langit menghangat menjelang finis. Koridor kamera menuju diorama bebas tebing.
-- Pangalengan, Ciwidey, Pelabuhan Ratu dan Pantai Garut memiliki diorama, orbit dan kartu kemenangan. Koleksi disimpan di localStorage dengan kunci `vario-rush.spots.v1`. Tanpa aset eksternal, WebAudio atau post-processing berat.
+- Sprint 1.920 m dalam 72 detik. Dua Y-Fork fisik mulai di 430 dan 1.030 m. Gerbang 550 dan 1.150 m mengaktifkan rute. Tiga ramp acak pada 310, 820 dan 1.530 m, zona aman 70 m dan bonus +15 Nitro. Lima rival serta satu pedagang bakso tetap memakai peringkat 1–6.
+- Pangalengan, Ciwidey, Pelabuhan Ratu dan Pantai Garut memiliki diorama, orbit dan kartu kemenangan. Koleksi memakai `vario-rush.spots.v1`. Grafis dan mute memakai `vario-rush.settings.v1` di localStorage, dengan fallback sesi.
+- Low menjadi setelan awal. Grafis tersedia di menu dan jeda. Mute tersedia di menu, HUD dan jeda. Audio aktif setelah interaksi pengguna.
+- Kedua mode memakai ACES dan sRGB, kubah langit dinamis, halo dan sinar sunset, tekstur prosedural hingga 512 piksel, bump, roughness, Fresnel, bayangan kontak, pendar bahan tipis, FogExp2, partikel dan kaustik bergerak. Tanpa aset eksternal.
+- High memakai bloom selektif dengan ambang 0,85. Reflector setengah resolusi aktif hanya pada bidang air di empat diorama setelah 1.770 m. Genangan kecil di sisi jalan memakai kaustik. Low menggunakan sprite aditif tanpa composer atau refleksi planar.
+- Geometri dan tekstur bersama dipakai ulang saat restart. Target refleksi dilepas saat keluar dari zona air. Pergantian kualitas atau resize melepaskan target lama. Dispose akhir membersihkan scene, material, tekstur, pass, target dan renderer.
+- `src/audio/soundEngine.ts` menyintesis mesin, Nitro, lompatan, angin, ombak, musik orisinal dan efek kejadian. Musik meningkat di babak ketiga dan melambat saat menang. Satu konteks audio ditangguhkan saat jeda, mute atau tab tersembunyi. Sumber dihentikan dan simpul diputus saat restart, lalu konteks ditutup saat dispose.
 
-## Verifikasi Fase 3B.5
+## Verifikasi Fase 4
 
-- `npm run typecheck`, `npx tsc --noEmit` dan `npm run build` lulus. Vite memperingatkan ukuran bundel JS 581,07 kB (150,81 kB gzip).
-- `node tests/phase3b.mjs` lulus untuk empat rute dengan dan tanpa Nitro (61,08–71,38 detik), median, arah kamera, elevasi, ramp opsional, pendaratan, sein, dialog, koleksi, menang, kalah, jeda dan reset.
-- Edge headless 390×844 dengan WebGL 2 perangkat lunak. Mulai, GASPOL, jeda, lanjut, kalah dan restart lulus. Simulasi dipercepat memakai fisika game untuk 12 kemenangan dengan restart. Koleksi tetap 4/4 setelah reload. Jarak antar-slot Nitro dan dialog sekitar 11,7 piksel. Nol error konsol halaman, runtime dan WebGL.
-- Dari 7.608 uji garis pandang kamera ke tiga ketinggian motor, tidak ada halangan geometri statis. Pengujian mencakup empat destinasi tiap meter dari 1.880 hingga 1.920 m di kiri, tengah dan kanan jalan, transisi parkir dan orbit.
-- Tiga siklus empat rute stabil pada 71 geometri, 15 tekstur, 8 program, 144 anak scene dan 1 kanvas. Uji dispose terpisah setelah reload melepas 155/155 resource scene tepat sekali. Penghitung geometri dan tekstur kembali ke nol. Pengujian ini tidak mengukur seluruh heap, memori GPU atau performa ponsel fisik.
-- Server pengujian ditutup dan port 5241 bebas. Jalankan `npm run dev` dari root proyek untuk bermain. Berkas lama `vario-qa.html` adalah snapshot Fase 3A.
+- `npm run typecheck`, `npx tsc --noEmit`, `npm run build` lulus. Peringatan Vite untuk bundel JS 628,11 kB atau 163,46 kB gzip.
+- `node tests/phase3b.mjs` lulus untuk empat rute dengan dan tanpa Nitro, median, traffic, elevasi, ramp, cerita, koleksi, menang, kalah dan reset. Durasi simulasi 61,08–71,38 detik.
+- `node tests/phase4.mjs` lulus. Uji dengan AudioContext tiruan memeriksa preferensi, jeda, mute, tab tersembunyi, pemicu efek dan 30 reset. Satu konteks, nol sumber dan koneksi tersisa.
+- Browser aplikasi 390 × 844, Three.js r188. Uji interaksi MULAI dan simulasi dipercepat melalui modul asli meliputi GASPOL, mute/unmute, jeda/lanjut, kalah, 12 kemenangan dan restart. Empat rute dimainkan satu kali di Low dan dua kali di High. Koleksi 4/4 serta kualitas tersimpan setelah reload. Nol error runtime, konsol dan WebGL dalam audit lengkap. Konteks audio berubah antara running dan suspended sesuai kontrol.
+- Setelah pemanasan, dua siklus High stabil pada 96 geometri, 39 tekstur dan 44 program saat diorama. Kembali ke Low dua kali menghasilkan 94 geometri, 25 tekstur dan 33 program. Dispose akhir menghasilkan nol geometri, tekstur, program dan anak scene, serta AudioContext closed.
+- Angka tersebut tidak menjamin 60 FPS di perangkat fisik atau mengukur seluruh memori driver. Uji terpisah dengan browser headless tidak tersedia. Server lokal pengujian sudah berhenti. Jalankan `npm run dev` dari root untuk bermain.
 
 ## Berikutnya
 
-Fase 4 belum dimulai.
+Lihat `BUG_LOG.md` untuk bukti reproduksi dan prioritas Fase 5. Utamakan tepi ramp, kejelasan peringkat lintas cabang dan kompatibilitas GPU High.
