@@ -1,43 +1,50 @@
 import {
   BIKE, BOOST_SPEED, CRUISE, FINISH, MAX_DT, NEAR_GAP, VEHICLES,
-  ROCK, ROCKS, TIME_LIMIT,
+  ROCK, ROCKS,
 } from '../config/constants'
-import { APPROACH, GATES, LIP, options, RAMPS, rampHeight, routeName, slopeAt, widthAt } from '../config/routes'
+import { GATES, LIP, options, RAMPS, RAMP_WIDTH, rampHeight, routeName, slopeAt, widthAt } from '../config/routes'
+import { forkIndex, ribbon, SPLIT, TIP } from '../config/forks'
 import { endRace, type GameState } from '../state/gameState'
+import { clearance, drive } from './traffic'
+import { story } from './story'
 
 function crash(s: GameState) {
-  s.speed *= 0.31
+  // Satu benturan per guncangan, termasuk saat dua kendaraan berimpitan.
+  if (s.shake > 0) return
+  s.speed *= .31
   s.boost = 0
-  s.shake = 0.32
+  s.shake = .32
   s.reaction = 'PELAN-PELAN SAYANG!'
   s.reactionTime = 1.4
 }
 
 function reward(s: GameState) {
   s.nitro = Math.min(100, s.nitro + 32)
-  s.reaction = s.nearMisses++ % 2 ? 'Gas terus!' : 'Wih jago!'
-  s.reactionTime = 1.25
+  if (s.reactionTime===0) {
+    s.reaction = s.nearMisses % 2 ? 'Gas terus!' : 'Wih jago!'
+    s.reactionTime = 1.25
+  }
+  s.nearMisses++
 }
 
 function updateRivals(s: GameState, dt: number) {
-  const elapsed = TIME_LIMIT - s.time
   s.rank = 1
+  const safe=clearance(s.distance)===1
   s.rivals.forEach((r, i) => {
     const vehicle = VEHICLES[i]
     const overlapZ = (BIKE.length + vehicle.length) / 2
-    const lane = (i + Math.floor((elapsed + i * 0.7) / (6.5 + i * 0.4))) % 3
-    const target = (lane - 1) * 3.8
-    r.x += Math.sign(target - r.x) * Math.min(Math.abs(target - r.x), dt * 1.9)
-    r.distance += r.speed * dt
+    drive(s,i,dt)
     const ahead = r.distance - s.distance
-    if (ahead > 0) s.rank++
+    if (ahead > 0 && vehicle.kind!=='bakso') s.rank++
+    if (safe || r.diverted || clearance(r.distance)===1) {
+      r.contact=false
+      r.closest=Infinity
+      return
+    }
     const gap = Math.abs(r.x - s.x) - (BIKE.width + vehicle.width) / 2
-
-    // Catat jarak terkecil selama kedua AABB tumpang tindih di sumbu trek.
-    // Hadiah baru diberikan saat seluruh motor sudah melewati rival.
     if (Math.abs(ahead) <= overlapZ) {
       r.closest = Math.min(r.closest, gap)
-      if (gap <= 0 && !r.contact && s.altitude < vehicle.height + rampHeight(r.distance)) {
+      if (gap <= 0 && !r.contact && s.altitude < vehicle.height) {
         crash(s)
         r.contact = true
       }
@@ -51,35 +58,68 @@ function updateRivals(s: GameState, dt: number) {
   })
 }
 
-function crossGates(s: GameState, before: number, oldX: number) {
-  const gate = s.region ? GATES[1] : GATES[0]
-  if (s.spot) return
-  if (before < gate - APPROACH && s.distance >= gate - APPROACH) {
-    s.reaction = s.region ? 'Beb, pilih yang mana?' : 'Terserah kamu aja!'
-    s.reactionTime = 2.1
+function steer(s:GameState, steering:number, before:number, dt:number) {
+  const z=s.distance, oldX=s.x
+  let center=0, half=widthAt(z)/2
+  const i=forkIndex(z)
+  if(s.bounce<=0) s.lateralSpeed+=(steering*8.5-s.lateralSpeed)*(1-Math.exp(-17*dt))
+  s.bounce=Math.max(0,s.bounce-dt)
+  s.x+=s.lateralSpeed*dt
+  if(i>=0) {
+    const gate=GATES[i]
+    if(!s.choices[i]) {
+      const atTip=before<gate-SPLIT ? oldX+(s.x-oldX)*(gate-SPLIT-before)/(z-before) : s.x
+      const side=atTip<0?-1:1
+      s.choices[i]=side
+      if(Math.abs(atTip)<TIP) {
+        s.x=side*TIP
+        s.lateralSpeed=side*4.5
+        s.bounce=.18
+        s.shake=.18
+        s.speed*=.85
+        s.reaction='BEB, AWAS PEMBATAS!'
+        s.reactionTime=1.5
+      }
+    }
+    const side=s.choices[i]
+    const path=ribbon(z,gate,side,side)
+    center=path.center
+    half=path.half
+    s.x+=center-ribbon(before,gate,side,side).center
+    if(before<gate && z>=gate) {
+      const choice=side<0 ? 0 : 1
+      if (!i) s.region=options.start[choice]
+      else if (s.region) s.spot=options[s.region][choice]
+      const name=s.spot ?? s.region
+      if(name) {
+        s.toast='OTW '+routeName(name).toUpperCase()+'!'
+        s.toastTime=2
+      }
+    }
   }
-  if (before >= gate || s.distance < gate) return
-  const x = oldX + (s.x - oldX) * (gate - before) / (s.distance - before)
-  const side = x < 0 ? 0 : 1
-  if (s.region) s.spot = options[s.region][side]
-  else s.region = options.start[side]
-  s.toast = 'OTW ' + routeName(s.spot ?? s.region).toUpperCase() + '!'
-  s.toastTime = 2
+  const limit=half-BIKE.width/2
+  if(Math.abs(s.x-center)>limit) {
+    s.x=center+Math.sign(s.x-center)*limit
+    s.lateralSpeed=0
+  }
+  s.roll+=(-s.lateralSpeed*.046-s.roll)*(1-Math.exp(-10*dt))
 }
 
-function jump(s: GameState, before: number, dt: number) {
-  const lip = RAMPS[s.jumps]
-  if (before < lip && s.distance >= lip) {
+function jump(s: GameState, before: number, oldX:number, dt: number) {
+  for(const [i,lip] of RAMPS.entries()) {
+    if(before>=lip || s.distance<lip)continue
+    const fraction=(lip-before)/(s.distance-before)
+    if(Math.abs(oldX+(s.x-oldX)*fraction-s.rampX[i])>RAMP_WIDTH/2)continue
     s.airborne = true
     s.jumps++
     s.altitude = LIP
     s.vy = 8.2
     s.reaction = 'BEB, KITA TERBANG?!'
     s.reactionTime = 1.15
-    dt *= (s.distance - lip) / (s.distance - before)
+    dt *= 1-fraction
   }
   if (!s.airborne) {
-    s.altitude = rampHeight(s.distance)
+    s.altitude = rampHeight(s.distance,s.x,s.rampX)
     return
   }
   const gravity = 15
@@ -101,26 +141,21 @@ export function step(s: GameState, steering: number, rawDt: number) {
   s.toastTime = Math.max(0, s.toastTime - dt)
   s.reactionTime = Math.max(0, s.reactionTime - dt)
   s.shake = Math.max(0, s.shake - dt)
-  s.lateralSpeed += (steering * 8.5 - s.lateralSpeed) * (1 - Math.exp(-17 * dt))
-  const limit = (widthAt(s.distance) - BIKE.width) / 2
-  s.x = Math.max(-limit, Math.min(limit, s.x + s.lateralSpeed * dt))
-  if (Math.abs(s.x) >= limit) s.lateralSpeed = 0
-  s.roll += (-s.lateralSpeed * 0.046 - s.roll) * (1 - Math.exp(-10 * dt))
-
   const target = s.boost > 0 ? BOOST_SPEED : CRUISE - 31 * slopeAt(s.distance, s)
   s.speed += Math.max(-14 * dt, Math.min(target - s.speed, (s.boost > 0 ? 23 : 8) * dt))
   s.boost = Math.max(0, s.boost - dt)
   s.distance = Math.min(FINISH, s.distance + s.speed * dt)
   s.time = Math.max(0, s.time - dt)
-  crossGates(s, before, oldX)
-  jump(s, before, dt)
-  updateRivals(s, dt)
-  ROCKS.forEach(([x, z], i) => {
-    if (s.altitude < 1.26 && !s.hitRocks[i] && Math.abs(z - s.distance) <= (ROCK.length + BIKE.length) / 2
+  steer(s,steering,before,dt)
+  jump(s,before,oldX,dt)
+  updateRivals(s,dt)
+  ROCKS.forEach(([x,z],i) => {
+    if (!s.hitRocks[i] && Math.abs(z - s.distance) <= (ROCK.length + BIKE.length) / 2
       && Math.abs(x - s.x) <= (ROCK.width + BIKE.width) / 2) {
       s.hitRocks[i] = true
       crash(s)
     }
   })
+  story(s,before)
   if (s.distance >= FINISH || s.time <= 0) endRace(s, s.distance >= FINISH)
 }

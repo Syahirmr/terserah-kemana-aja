@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { FINISH, roadCenter, TIME_LIMIT } from '../config/constants'
+import { shoulderX } from '../config/forks'
 import { APPROACH, GATES, getElevation, slopeAt, smooth, spots, widthAt, type Biome, type Spot } from '../config/routes'
 import type { GameState } from '../state/gameState'
 import { Parts } from '../entities/parts'
@@ -84,6 +85,9 @@ function diorama(id: Spot) {
   p.add(water,0,-.69,-52,210,1,124)
   for(let i=0;i<18;i++){
     const a=i*Math.PI/9, x=34*Math.sin(a), z=34*Math.cos(a)
+    // +Z menunjuk ke jalan masuk. Sisakan koridor untuk jalan dan kamera,
+    // termasuk radius batu/tebing, bukan hanya pusat objek.
+    if(z>0 && Math.abs(x)<24)continue
     if (lake||crater||i<4||i>14) {
       p.add(crater ? 0x756878 : lake ? 0x558559 : 0x725466,x,0,z,
         19,13+7*Math.sin(i*4),18,crater?'ball':'cone')
@@ -158,6 +162,7 @@ export function createScenery(scene:T.Scene) {
     return puff
   })
   const sky=new T.Color(), fog=(scene.fog as T.Fog).color
+  const sunset=new T.Color(0xff743e), haze=new T.Color(0xffac63)
   const horizon=document.createElement('canvas')
   horizon.width=2
   horizon.height=128
@@ -182,6 +187,9 @@ export function createScenery(scene:T.Scene) {
     const first=palette.get(from)!, second=palette.get(to)!
     sky.copy(first[0]).lerp(second[0],t)
     fog.copy(first[1]).lerp(second[1],t)
+    const dusk=smooth((s.distance-GATES[1])/(FINISH-GATES[1]))
+    sky.lerp(sunset,.86*dusk)
+    fog.lerp(haze,.78*dusk)
     shoulder.copy(first[2]).lerp(second[2],t)
     const tint=sky.getHexString()+fog.getHexString()
     if(tint!==painted) {
@@ -197,8 +205,9 @@ export function createScenery(scene:T.Scene) {
     const base=Math.floor(s.distance/13)-1
     pool.forEach(({a,b,pole},i)=>{
       const index=base+Math.floor(i/2), z=index*13, side=i%2===0?-1:1
-      const x=roadCenter(z)+side*(widthAt(z)/2+.86), y=getElevation(z,s)
-      const active=z<FINISH-12
+      const edge=shoulderX(z,side,s.choices)??side*widthAt(z)/2
+      const x=roadCenter(z)+edge+side*.86, y=getElevation(z,s)
+      const active=z<FINISH-48
       pole.visible=active
       pole.position.set(x,y,-z)
       const mix=smooth((t-.38*(.5+.5*Math.sin(index*613+side)))/.62)

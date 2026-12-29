@@ -1,5 +1,6 @@
 import * as T from 'three'
-import { roadCenter } from '../config/constants'
+import { FINISH } from '../config/constants'
+import { forkSlope, routeCenter } from '../config/forks'
 import { getElevation, slopeAt, smooth } from '../config/routes'
 import { createEntities } from '../entities/entities'
 import type { GameState } from '../state/gameState'
@@ -33,6 +34,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   const camera = new T.PerspectiveCamera(65,9/16,.1,240)
   scene.fog = new T.Fog(0xffc195,27,142)
   const light = new T.DirectionalLight(0xffedd6,2.13)
+  const daylight = light.color.clone(), sunset = new T.Color(0xff9754)
   light.position.set(-7,10,4)
   scene.add(new T.HemisphereLight(0xfff8ff,0xffc6bc,1.83),light)
   const sun = new T.Mesh(new T.CircleGeometry(11,48),new T.MeshBasicMaterial({color:0xffed9d,fog:false}))
@@ -62,14 +64,16 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       const menu=s.phase==='MENU'
       const slope=slopeAt(z,s)
       const downhill=Math.max(0,-slope)*7
-      const x=roadCenter(z), y=getElevation(z,s)
+      const x=routeCenter(z,s.choices), y=getElevation(z,s)
+      const lateral=bike.x-x
       const parking = s.won ? s.distance + bike.z : 0
-      const dx=(roadCenter(z+8)-x)/8
+      const dx=forkSlope(z,s.choices,8)
       const shake=reducedMotion.matches?0:s.shake
       const air=s.altitude*.67
-      camera.position.set(x+s.x*.92-dx*6.35+shake*Math.sin(s.time*114),
-        y+3.35+downhill-slope*6.35+air+shake*.6*Math.sin(s.time*95),6.35-z+parking)
-      target.set(x+dx*9+s.x*.81,getElevation(z+9,s)+air*.85,-z-9+parking)
+      const behind=6.35+smooth((s.altitude-.45)/2.6)*1.65
+      camera.position.set(x+lateral*.92-dx*behind+shake*Math.sin(s.time*114),
+        y+3.35+downhill-slope*behind+air+shake*.6*Math.sin(s.time*95),behind-z+parking)
+      target.set(x+dx*9+lateral*.81,getElevation(z+9,s)+air*.85,-z-9+parking)
       if(menu){
         camera.position.set(3.05,2.1,4.48)
         target.set(0,1.43,.04)
@@ -83,7 +87,9 @@ export function createRenderer(canvas: HTMLCanvasElement) {
         target.lerp(look,blend)
       }
       camera.lookAt(target)
-      sun.position.set(menu?21:14,menu?28:36,-135).applyQuaternion(camera.quaternion).add(camera.position)
+      const progress=z/FINISH
+      light.color.copy(daylight).lerp(sunset,progress)
+      sun.position.set(menu?21:14,menu?28:48-23*progress,-135).applyQuaternion(camera.quaternion).add(camera.position)
       sun.quaternion.copy(camera.quaternion)
       renderer.render(scene,camera)
     },

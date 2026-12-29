@@ -5,6 +5,17 @@ export const APPROACH = 150
 export const RAMPS = [310, 820, 1530] as const
 export const RAMP_LENGTH = 9
 export const LIP = 1.05
+export const RAMP_WIDTH = 3.5
+export const SAFE_ZONE = 70
+
+export function rampLanes(random: () => number) {
+  const lanes = [-3.8, 0, 3.8]
+  for (let i=lanes.length-1; i>0; i--) {
+    const j=Math.floor(random()*(i+1))
+    ;[lanes[i],lanes[j]]=[lanes[j],lanes[i]]
+  }
+  return lanes
+}
 
 export const spots = {
   pangalengan: { name: 'Pangalengan', place: 'Danau Cileunca', quote: 'Katanya mau ngeteh, kok malah naik perahu?' },
@@ -32,7 +43,7 @@ export const smooth = (x: number) => {
 export function widthAt(z: number) {
   let w = TRACK_WIDTH
   for (const gate of GATES)
-    w += 3 * smooth((z - gate + APPROACH) / 75) * (1 - smooth((z - gate) / 65))
+    w += 3 * smooth((z - gate + APPROACH) / 30) * (1 - smooth((z - gate) / 65))
   return w
 }
 
@@ -55,10 +66,10 @@ export function getElevation(z: number, route: Route) {
 export function slopeAt(z: number, route: Route) {
   return (getElevation(z + 1, route) - getElevation(z - 1, route)) / 2
 }
-export function rampHeight(z: number) {
-  for (const lip of RAMPS) {
+export function rampHeight(z: number, x: number, lanes: number[]) {
+  for (const [i,lip] of RAMPS.entries()) {
     const t = (z - lip + RAMP_LENGTH) / RAMP_LENGTH
-    if (t >= 0 && t < 1) return t * LIP
+    if (t >= 0 && t < 1 && Math.abs(x-lanes[i]) <= RAMP_WIDTH/2) return t * LIP
   }
   return 0
 }

@@ -1,11 +1,13 @@
 import * as T from 'three'
 import { FINISH, roadCenter } from '../config/constants'
-import { APPROACH, GATES, getElevation, LIP, options, RAMPS, RAMP_LENGTH, routeName, widthAt, type Route } from '../config/routes'
+import { APPROACH, GATES, getElevation, LIP, options, RAMPS, RAMP_LENGTH, RAMP_WIDTH, routeName, widthAt } from '../config/routes'
+import { SIDES, SPLIT, forkIndex, ribbon } from '../config/forks'
+import type { GameState } from '../state/gameState'
 import { Parts } from '../entities/parts'
 
 const white = 0xfff3dc, yellow = 0xffce45, dark = 0x232338
 
-function sign(parent: T.Group, text: string, left: boolean) {
+function sign(parent: T.Group, text: string, left: boolean, x:number) {
   const canvas = document.createElement('canvas')
   canvas.width = 768
   canvas.height = 220
@@ -18,96 +20,153 @@ function sign(parent: T.Group, text: string, left: boolean) {
   c.font='900 84px Arial'
   c.textAlign='center'
   c.textBaseline='middle'
-  c.fillText((left ? '←  ' : '') + text.toUpperCase() + (left ? '' : '  →'),384,112,690)
+  c.fillText((left ? '\u2190  ' : '') + text.toUpperCase() + (left ? '' : '  \u2192'),384,112,690)
   const map = new T.CanvasTexture(canvas)
   map.colorSpace = T.SRGBColorSpace
-  const board = new T.Mesh(new T.PlaneGeometry(7.85,2.25),new T.MeshBasicMaterial({map, fog:false}))
-  board.position.set(left ? -4 : 4,6.35,.12)
+  const board = new T.Mesh(new T.PlaneGeometry(8,2.25),new T.MeshBasicMaterial({map,fog:false}))
+  board.position.set(x,5.9,.18)
   parent.add(board)
 }
 
-export function createTrack(scene: T.Scene) {
-  // Setiap baris menggunakan dua penampang yang sama dengan baris tetangganya.
-  // Ganti hanya atribut posisi saat rute berubah, tanpa alokasi mesh GPU baru.
-  const road = new T.BufferGeometry()
-  const pos: number[] = [], colors: number[] = [], samples: number[] = [], indices: number[] = []
-  const rows: number[] = []
-  function strip(z: number, end: number, left: number, right: number, y: number,
-    tint: number, edge = 0, top = y, full = false) {
-    const col = new T.Color(tint), base = samples.length
-    for (const s of [z,end]) {
-      for (const x of [left,right]) {
-        pos.push(roadCenter(s)+x+(full ? Math.sign(x) : edge)*widthAt(s)/2, s===z ? y : top,-s)
-        samples.push(s)
-        colors.push(col.r,col.g,col.b)
-      }
+function gantry(scene:T.Scene,z:number, keys:('start'|'gunung'|'pantai')[],offset:number) {
+  const root=new T.Group(), frame=new Parts()
+  for(const side of SIDES) {
+    const x=side*offset
+    frame.add(dark,x,5.92,0,8.4,.26,.24)
+    frame.add(dark,x+side*4.3,3,0,.23,6,.25)
+    frame.add(dark,x-side*5,3,0,.22,6,.25).add(dark,x-side*4.6,5.92,0,1.1,.26,.24)
+  }
+  frame.mesh(root)
+  const panels=keys.map(key=>{
+    const group=new T.Group()
+    options[key].forEach((id,i)=>sign(group,routeName(id),i===0,SIDES[i]*offset))
+    root.add(group)
+    return group
+  })
+  root.position.set(roadCenter(z),0,-z)
+  scene.add(root)
+  return (s:GameState)=>{
+    root.position.y=getElevation(z,s)
+    panels.forEach((panel,i)=>panel.visible=keys.length===1 || keys[i]===(s.region??'gunung'))
+  }
+}
+
+function divider(scene:T.Scene,gate:number){
+  const board=new Parts()
+  board.add(dark,0,1.05,0,1.45,1.86,.2)
+  for(const side of SIDES)for(let j=0;j<3;j++)
+    board.add(yellow,side*.33,.52+j*.54,.12,.82,.23,.05,'box',0,0,-side*.53)
+  const mesh=board.mesh(scene)
+  const z=gate-SPLIT+5
+  mesh.position.set(roadCenter(z),0,-z)
+  return (s:GameState)=>mesh.position.y=getElevation(z,s)
+}
+
+// Data atribut tetap dialokasikan satu kali. Setiap baris satu meter berbagi
+// profil yang sama dengan fisika, termasuk ruas alternatif sesudah gerbang.
+export function createTrack(scene:T.Scene) {
+  const road=new T.BufferGeometry()
+  const colors:number[]=[], indices:number[]=[], rows:number[]=[]
+  type Point={z:number,offset:number,h:number,side:number,edge:number}
+  const samples:Point[]=[]
+  const start=-30
+  function strip(z:number, side:number, edge:number, left:number, right:number, h:number, tint:number) {
+    const base=samples.length, color=new T.Color(tint)
+    for(const dist of [z,z+1]) for(const offset of [left,right]){
+      samples.push({z:dist,offset,h,side,edge})
+      colors.push(color.r,color.g,color.b)
     }
     indices.push(base,base+1,base+2,base+1,base+3,base+2)
   }
-  const start = -30
-  for (let z=start;z<FINISH;z++) {
+  for(let z=start;z<FINISH;z++){
     rows.push(indices.length)
-    const gate = GATES.find(g=>z>=g-APPROACH && z<g)
-    const ramp = RAMPS.find(lip=>z>=lip-RAMP_LENGTH && z<lip)
-    const surface = (s:number) => ramp ? LIP*(1+(s-ramp)/RAMP_LENGTH) : 0
-    const a = surface(z), b = surface(z+1)
-    const tint = ramp ? (z%3===0 ? yellow : 0xed682c) : 0x52556a
-    strip(z,z+1,-.29,.29,a,tint,0,b,true)
-    for (const side of [-1,1]) {
-      strip(z,z+1,-.29,.29,.026,Math.floor(z/3)%2 ? white : 0xe74337,side)
-      strip(z,z+1,-side*.6-.07,-side*.6+.07,a+.016,yellow,side,b+.016)
-      if (!gate && !ramp && z%9<4) strip(z,z+1,side*2-.07,side*2+.07,.017,white)
-      if (gate) strip(z,z+1,side*.18-.065,side*.18+.065,.02,white)
+    const fork=forkIndex(z)
+    const approach=GATES.some(g=>z>=g-APPROACH && z<g-SPLIT)
+    if(fork>=0 && z<GATES[fork])strip(z,0,2,0,0,.04,0x86a847)
+    for(const side of fork<0 ? [0] : SIDES) {
+      strip(z,side,0,0,0,0,0x52556a)
+      for(const edge of SIDES) {
+        const inner=side && side!==edge && z<GATES[fork]
+        strip(z,side,edge,-.18,.18,.063,Math.floor(z/3)%2 ? white : inner ? dark : 0xe74337)
+        strip(z,side,edge,-edge*.46-.07,-edge*.46+.07,.017,yellow)
+        if(approach)strip(z,side,3,edge*.18-.065,edge*.18+.065,.023,white)
+        else if(!side && z%9<4)strip(z,side,3,edge*2-.07,edge*2+.07,.017,white)
+      }
+      if(side && z%8<4)strip(z,side,3,-.08,.08,.016,white)
     }
-    if (z>=FINISH-2) for(let i=-6;i<6;i++) strip(z,z+1,i,i+1,.035,(z+i)%2?dark:white)
+    if(z>=FINISH-2)for(let i=-6;i<6;i++)strip(z,0,3,i,i+1,.035,(z+i)%2?dark:white)
   }
-  const positions = new T.Float32BufferAttribute(pos,3)
+  const positions=new T.BufferAttribute(new Float32Array(samples.length*3),3)
   road.setIndex(indices)
   road.setAttribute('position',positions)
   road.setAttribute('color',new T.Float32BufferAttribute(colors,3))
-  const asphalt = new T.Mesh(road,new T.MeshBasicMaterial({vertexColors:true}))
+  const asphalt=new T.Mesh(road,new T.MeshBasicMaterial({vertexColors:true}))
   asphalt.frustumCulled=false
   scene.add(asphalt)
-  const ground = new T.PlaneGeometry(220,FINISH-start,1,FINISH-start)
+  const ground=new T.PlaneGeometry(220,FINISH-start,1,FINISH-start)
   ground.rotateX(-Math.PI/2)
   ground.translate(0,0,-(FINISH+start)/2)
-  const shoulder = new T.Mesh(ground,new T.MeshBasicMaterial())
+  const shoulder=new T.Mesh(ground,new T.MeshBasicMaterial())
   shoulder.frustumCulled=false
   scene.add(shoulder)
-  const gates = GATES.map(z=>{
-    const root = new T.Group()
-    const p = new Parts()
-    for(const x of [-8,8]) p.add(dark,x,3.3,0,.25,6.7,.26)
-    p.add(dark,0,6.4,0,16,.28,.2).mesh(root)
-    root.position.set(roadCenter(z),0,-z)
-    scene.add(root)
-    return root
+
+  const furniture=GATES.flatMap((gate,i)=>{
+    const keys:('start'|'gunung'|'pantai')[]=i===0?['start']:['gunung','pantai']
+    const entry=gate-SPLIT+22
+    return [gantry(scene,entry,keys,ribbon(entry,gate,1,0).center),gantry(scene,gate,keys,16.5),divider(scene,gate)]
   })
-  const signs = (['start','gunung','pantai'] as const).map(key=>{
-    const group = new T.Group()
-    options[key].forEach((id,i)=>sign(group,routeName(id),i===0))
-    gates[key==='start'?0:1].add(group)
-    return group
-  })
-  let previous = ''
-  return function update(route: Route, z: number, tint: T.Color) {
-    const key = route.spot ?? route.region ?? 'start'
-    if (previous!==key) {
+  const ramps=RAMPS.map(lip=>makeRamp(scene,lip))
+  let previous=''
+  return function update(s:GameState,z:number,tint:T.Color) {
+    const key=[s.region,s.spot,...s.choices,...s.rampX].join('/')
+    if(key!==previous) {
       previous=key
-      const heights = Array.from({length:FINISH-start+1},(_,i)=>getElevation(i+start,route))
-      samples.forEach((s,i)=>positions.setY(i,pos[i*3+1]+heights[s-start]))
+      const heights=Array.from({length:FINISH-start+1},(_,i)=>getElevation(i+start,s))
+      for(let j=0;j<rows.length;j++){
+        const dist=j+start, fork=forkIndex(dist)
+        const begin=indices[rows[j]], end=indices[rows[j+1]]??samples.length
+        for(let i=begin;i<end;i++){
+          const p=samples[i]
+          const path=fork>=0 ? ribbon(p.z,GATES[fork],p.side || 1,s.choices[fork]) : null
+          const center=path?.center??0, half=path?.half??widthAt(p.z)/2
+          const edge=i%2===0?-1:1
+          let x=center+p.offset
+          if(p.edge===2)x=edge*(center-half)
+          else if(p.edge!==3)x+=(p.edge||edge)*half
+          positions.setXYZ(i,roadCenter(p.z)+x,heights[p.z-start]+p.h,-p.z)
+        }
+      }
       positions.needsUpdate=true
-      const g = ground.attributes.position
-      for(let i=0;i<g.count;i++) g.setY(i,heights[-Math.round(g.getZ(i))-start]-.09)
+      const g=ground.attributes.position
+      for(let i=0;i<g.count;i++)g.setY(i,heights[-Math.round(g.getZ(i))-start]-.09)
       g.needsUpdate=true
-      gates.forEach((obj,i)=>obj.position.y=getElevation(GATES[i],route))
-      signs[1].visible=route.region!=='pantai'
-      signs[2].visible=route.region==='pantai'
+      furniture.forEach(update=>update(s))
+      ramps.forEach((update,i)=>update(s,s.rampX[i]))
     }
     const first=Math.max(0,Math.floor(z)-start-22)
     const last=Math.min(rows.length,first+180)
     road.setDrawRange(rows[first],(rows[last]??indices.length)-rows[first])
     ground.setDrawRange((rows.length-last)*6,(last-first)*6)
     shoulder.material.color.copy(tint)
+  }
+}
+
+function makeRamp(scene:T.Scene,lip:number) {
+  const p=new Parts(), width=RAMP_WIDTH, h=LIP/2
+  p.add(0xc64121,0,-.14,0,width,.28,RAMP_LENGTH)
+  for(const side of SIDES){
+    p.add(dark,side*(width/2-.11),.02,0,.22,.055,RAMP_LENGTH)
+    for(let j=0;j<4;j++)p.add(0xffed20,side*.71,.045,3-j*2,1.78,.06,.49,'box',0,-side*.5)
+  }
+  const deck=p.mesh(scene)
+  const z=lip-RAMP_LENGTH/2
+  // Geser penampang mengikuti tikungan dan elevasi tanpa memutar tepi ramp.
+  deck.matrixAutoUpdate=false
+  return (s:GameState,x:number)=>{
+    const end=lip-RAMP_LENGTH
+    const dy=(getElevation(lip,s)-getElevation(end,s)+LIP)/RAMP_LENGTH
+    const dx=(roadCenter(lip)-roadCenter(end))/RAMP_LENGTH
+    deck.matrix.set(1,0,-dx,roadCenter(z)+x, 0,1,-dy,getElevation(z,s)+h+.015, 0,0,1,-z, 0,0,0,1)
+    deck.matrixWorldNeedsUpdate=true
   }
 }

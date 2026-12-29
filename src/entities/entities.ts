@@ -3,7 +3,9 @@ import { FINISH, ROCKS, roadCenter, VEHICLES } from '../config/constants'
 import { getElevation, rampHeight, slopeAt, smooth } from '../config/routes'
 import type { GameState } from '../state/gameState'
 import { Parts } from './parts'
-import { rival, vario } from './vehicles'
+import { vario } from './vehicles'
+import { trafficVehicle } from './traffic'
+import { forkSlope } from '../config/forks'
 
 export function createEntities(scene: T.Scene) {
   const bike = new T.Group()
@@ -11,8 +13,8 @@ export function createEntities(scene: T.Scene) {
   const shadow = new Parts().add(0x353145,0,0,0,1.08,.018,2.42,'tube').mesh(bike)
   bike.add(chassis)
   scene.add(bike)
-  const rivals = VEHICLES.map((_,i) => rival(i))
-  scene.add(...rivals)
+  const rivals = VEHICLES.map((_,i) => trafficVehicle(i))
+  rivals.forEach(v=>scene.add(v.root))
   const rock = new Parts().add(0x664755,0,.53,0,1.72,1.46,1.62,'ball')
     .add(0x986753,.42,.32,.26,.92,.85,.97,'ball').mesh()
   const rocks = ROCKS.map(() => rock.clone())
@@ -20,7 +22,7 @@ export function createEntities(scene: T.Scene) {
 
   function place(obj: T.Object3D, x: number, z: number, state: GameState, lift = 0) {
     obj.position.set(roadCenter(z)+x, getElevation(z,state)+lift, -z)
-    obj.rotation.set(Math.atan(slopeAt(z,state)), -Math.atan(roadCenter(z+.5)-roadCenter(z-.5)), 0, 'YXZ')
+    obj.rotation.set(Math.atan(slopeAt(z,state)), -Math.atan(forkSlope(z,state.choices)), 0, 'YXZ')
   }
   function update(s: GameState) {
     const park = smooth(s.victoryTime / 1.7)
@@ -31,8 +33,9 @@ export function createEntities(scene: T.Scene) {
     bike.rotation.y += park*.82
     const lift = s.altitude
     const jet = s.boost>0 && !s.won
-    const pitch = s.airborne ? s.vy*.029 : rampHeight(z) > 0 ? .115 : 0
-    shadow.position.y = .033 + rampHeight(z)
+    const ramp=rampHeight(z,s.x,s.rampX)
+    const pitch = s.airborne ? Math.max(-.21,s.vy*.054) : ramp > 0 ? .115 : 0
+    shadow.position.y = .033 + ramp
     shadow.scale.x = 1 - Math.min(.55,lift*.15)
     chassis.position.y = lift
     chassis.rotation.set(pitch,-s.lateralSpeed*.018*(1-park),s.roll*(1-park),'YXZ')
@@ -42,9 +45,13 @@ export function createEntities(scene: T.Scene) {
     flame.visible = jet
     wheels.forEach(wheel => wheel.rotation.x = -z/.305)
     s.rivals.forEach((r,i) => {
-      const obj = rivals[i]
-      obj.visible = !s.won && r.distance < FINISH+3 && r.distance > z-2 && r.distance < z+145
-      if (obj.visible) place(obj,r.x,r.distance,s,rampHeight(r.distance))
+      const obj = rivals[i].root
+      obj.visible = !s.won && (!r.diverted || Math.abs(r.x)>16) &&
+        r.distance < FINISH && r.distance > z-1 && r.distance < z+145
+      if (obj.visible) {
+        place(obj,r.x,r.distance,s)
+        rivals[i].update(s)
+      }
     })
     ROCKS.forEach(([x,dist],i) => {
       const obj = rocks[i]

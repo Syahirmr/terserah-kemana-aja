@@ -1,6 +1,7 @@
 import { BOOST_COST, FINISH, TIME_LIMIT } from '../config/constants'
 import { gaspol, type GameState } from '../state/gameState'
-import { APPROACH, GATES, options, routeName, spots } from '../config/routes'
+import { GATES, options, routeName, spots } from '../config/routes'
+import { SPLIT } from '../config/forks'
 import { badge } from '../state/collection'
 
 const chevrons = '<svg viewBox="0 0 32 24" aria-hidden="true"><path d="M1 2h8l8 10-8 10H1l8-10zm14 0h8l8 10-8 10h-8l8-10z"/></svg>'
@@ -30,9 +31,11 @@ export function createHud(root: HTMLElement, start: () => void, pause: () => voi
       </div>
       <div class="track"><div id="progress"></div><i></i></div>
       <div id="remaining"></div>
-      <div id="fork" hidden><div id="left"></div><div id="right"></div></div>
-      <div id="toast" role="status" hidden></div>
-      <div id="reaction" role="status" hidden></div>
+      <div class="notices">
+        <div id="fork" hidden><div id="left"></div><div id="right"></div></div>
+        <div id="toast" role="status" hidden></div>
+        <div id="reaction" role="status" hidden></div>
+      </div>
       <div class="dash">
         <div class="gauge">
           <div><strong id="speed"></strong> <small>KM/J</small></div>
@@ -107,14 +110,15 @@ export function createHud(root: HTMLElement, start: () => void, pause: () => voi
       if (paused || over) get(paused ? 'resume' : victory ? 'replay' : 'again').focus({ preventScroll: true })
     }
     if (s.phase !== 'PLAYING') return
-    const gate = s.region ? GATES[1] : GATES[0]
-    fork.hidden = !!s.spot || s.distance < gate-APPROACH
+    const index = s.region ? 1 : 0
+    fork.hidden = !!s.choices[index] || s.distance < GATES[index]-SPLIT-70
     if (!fork.hidden) {
       const [a,b]=options[s.region ?? 'start']
       label(left,'← '+routeName(a)+(s.region?'':' (nanjak)'))
       label(right,routeName(b)+(s.region?'':' (mudun)')+' →')
-      left.classList.toggle('selected',s.x<0)
-      right.classList.toggle('selected',s.x>=0)
+      const side=s.x<0?-1:1
+      left.classList.toggle('selected',side<0)
+      right.classList.toggle('selected',side>0)
     }
     toast.hidden=s.toastTime<=0
     label(toast,s.toast)
@@ -130,7 +134,7 @@ export function createHud(root: HTMLElement, start: () => void, pause: () => voi
     gas.disabled = s.nitro < BOOST_COST || s.boost > 0
     gas.classList.toggle('active', s.boost > 0)
     reaction.hidden = s.reactionTime <= 0
-    reaction.classList.toggle('panic', s.reaction.startsWith('PELAN'))
+    reaction.classList.toggle('panic', s.reaction.includes('AWAS') || s.reaction.startsWith('PELAN'))
     label(reaction, s.reaction)
   }
 }
