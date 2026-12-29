@@ -10,6 +10,28 @@ import type { GameState } from '../state/gameState'
 import type { Surfaces } from './surfaces'
 import { createGlows } from './lights'
 
+export function supportsHDR(gl:WebGLRenderingContext|WebGL2RenderingContext,w:number,h:number) {
+  if(gl.isContextLost() || !(gl.getExtension('EXT_color_buffer_float') ||
+    gl.getExtension('EXT_color_buffer_half_float')))return false
+  return Math.max(w,h)<=Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE),gl.getParameter(gl.MAX_RENDERBUFFER_SIZE))
+}
+
+// Periksa alokasi nyata satu kali, sebelum target dipakai menggambar.
+export function targetsComplete(renderer:T.WebGLRenderer,targets:T.WebGLRenderTarget[]){
+  const gl=renderer.getContext(), previous=renderer.getRenderTarget()
+  try {
+    for(const target of targets){
+      renderer.setRenderTarget(target)
+      if(gl.isContextLost() || gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)return false
+    }
+    return true
+  } catch {
+    return false
+  } finally {
+    renderer.setRenderTarget(previous)
+  }
+}
+
 function createBloom(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.Camera,w:number,h:number){
   const base=new T.WebGLRenderTarget(w,h,{type:T.HalfFloatType})
   const size=new T.Vector2(Math.ceil(w/2),Math.ceil(h/2))
@@ -27,7 +49,11 @@ function createBloom(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.Camera,w:nu
     fragmentShader:`varying vec2 coord;
     uniform sampler2D base,glow;
     void main(){
-      gl_FragColor=vec4(texture2D(base,coord).rgb+texture2D(glow,coord).rgb*.6,1.);
+      vec3 sceneColor=texture2D(base,coord).rgb;
+      vec3 halo=texture2D(glow,coord).rgb;
+      // Pertahankan inti lampu merah ketika halo Nitro biru bertumpuk.
+      float redCore=smoothstep(1.,1.3,sceneColor.r)*(1.-smoothstep(.01,.08,max(sceneColor.g,sceneColor.b)));
+      gl_FragColor=vec4(sceneColor+halo*mix(.6,.035,redCore),1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`,
@@ -35,9 +61,14 @@ function createBloom(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.Camera,w:nu
   })
   const quad=new FullScreenQuad(combine)
   const black=new T.MeshBasicMaterial({color:0,fog:false})
+  // Warna lampu di pass utama tetap rendah. Hanya mask ini yang perlu melewati ambang bloom.
+  const redMask=new T.MeshBasicMaterial({color:0xff0000,fog:false})
+  redMask.color.multiplyScalar(4.4)
   const masked=new Map<T.Mesh,T.Material|T.Material[]>()
   const hidden:T.Object3D[]=[]
   return {
+    valid:targetsComplete(renderer,[base,composer.readBuffer,composer.writeBuffer,
+      bloom.renderTargetBright,...bloom.renderTargetsHorizontal,...bloom.renderTargetsVertical]),
     draw(){
       renderer.setRenderTarget(base)
       renderer.render(scene,camera)
@@ -48,9 +79,9 @@ function createBloom(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.Camera,w:nu
            (o instanceof T.Mesh && (o.material.transparent || o.material.side===T.BackSide))){
           hidden.push(o)
           o.visible=false
-        } else if(o instanceof T.Mesh && !o.userData.emitter){
+        } else if(o instanceof T.Mesh && (o.userData.brake || !o.userData.emitter)){
           masked.set(o,o.material)
-          o.material=black
+          o.material=o.userData.brake?redMask:black
         }
       })
       try {
@@ -72,6 +103,7 @@ function createBloom(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.Camera,w:nu
       combine.dispose()
       base.dispose()
       black.dispose()
+      redMask.dispose()
     },
   }
 }
@@ -110,6 +142,7 @@ function createMirror(scene:T.Scene,w:number,h:number,clock:Surfaces['clock']){
     }`
   scene.add(mirror)
   return {
+    target:mirror.getRenderTarget(),
     place(s:GameState){mirror.position.set(roadCenter(FINISH),getElevation(FINISH,s)-.17,-FINISH-62)},
     dispose(){scene.remove(mirror);mirror.dispose();geometry.dispose()},
   }
@@ -131,18 +164,26 @@ export function createEffects(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.Ca
       if(!high){
         if(bloom)dispose()
         renderer.render(scene,camera)
-        return
+        return true
       }
       const {width,height}=renderer.domElement
-      bloom??=createBloom(renderer,scene,camera,width,height)
+      if(!bloom){
+        if(!supportsHDR(renderer.getContext(),width,height))return false
+        bloom=createBloom(renderer,scene,camera,width,height)
+        if(!bloom.valid)return false
+      }
       if(s.spot && s.distance>FINISH-150){
-        mirror??=createMirror(scene,width,height,surfaces.clock)
+        if(!mirror){
+          mirror=createMirror(scene,width,height,surfaces.clock)
+          if(!targetsComplete(renderer,[mirror.target]))return false
+        }
         mirror.place(s)
       } else if(mirror){
         mirror.dispose()
         mirror=undefined
       }
       bloom.draw()
+      return true
     },
     dispose,
   }

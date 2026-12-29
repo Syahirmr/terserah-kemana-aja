@@ -1,24 +1,27 @@
 # STATE.md
 
-## Fase 4 selesai — TERSERAH KAMU AJA
+## Fase 5 selesai — Siap deploy
 
-- Sprint 1.920 m dalam 72 detik. Dua Y-Fork fisik mulai di 430 dan 1.030 m. Gerbang 550 dan 1.150 m mengaktifkan rute. Tiga ramp acak pada 310, 820 dan 1.530 m, zona aman 70 m dan bonus +15 Nitro. Lima rival serta satu pedagang bakso tetap memakai peringkat 1–6.
-- Pangalengan, Ciwidey, Pelabuhan Ratu dan Pantai Garut memiliki diorama, orbit dan kartu kemenangan. Koleksi memakai `vario-rush.spots.v1`. Grafis dan mute memakai `vario-rush.settings.v1` di localStorage, dengan fallback sesi.
-- Low menjadi setelan awal. Grafis tersedia di menu dan jeda. Mute tersedia di menu, HUD dan jeda. Audio aktif setelah interaksi pengguna.
-- Kedua mode memakai ACES dan sRGB, kubah langit dinamis, halo dan sinar sunset, tekstur prosedural hingga 512 piksel, bump, roughness, Fresnel, bayangan kontak, pendar bahan tipis, FogExp2, partikel dan kaustik bergerak. Tanpa aset eksternal.
-- High memakai bloom selektif dengan ambang 0,85. Reflector setengah resolusi aktif hanya pada bidang air di empat diorama setelah 1.770 m. Genangan kecil di sisi jalan memakai kaustik. Low menggunakan sprite aditif tanpa composer atau refleksi planar.
-- Geometri dan tekstur bersama dipakai ulang saat restart. Target refleksi dilepas saat keluar dari zona air. Pergantian kualitas atau resize melepaskan target lama. Dispose akhir membersihkan scene, material, tekstur, pass, target dan renderer.
-- `src/audio/soundEngine.ts` menyintesis mesin, Nitro, lompatan, angin, ombak, musik orisinal dan efek kejadian. Musik meningkat di babak ketiga dan melambat saat menang. Satu konteks audio ditangguhkan saat jeda, mute atau tab tersembunyi. Sumber dihentikan dan simpul diputus saat restart, lalu konteks ditutup saat dispose.
+**Terserah Kamu Aja** sudah melewati verifikasi lokal. Belum ada deploy, commit, atau push.
 
-## Verifikasi Fase 4
+- Sprint 1.920 m selama maksimal 72 detik. Pertigaan fisik mulai di 430 m dan 1.030 m. Gerbang rute berada di 550 m dan 1.150 m. Tujuan akhir meliputi Pangalengan, Ciwidey, Pelabuhan Ratu dan Pantai Garut.
+- Peringkat dimulai pada 6/6. Pembalap di cabang lain keluar dari hitungan hingga restart. Pedagang bakso tidak ikut peringkat.
+- Ramp 310 m, 820 m dan 1.530 m memberi +15 Nitro untuk lompatan penuh. Keluar dari sisi ramp menghasilkan jatuh balistik tanpa bonus. Zona aman pendaratan tetap 70 m.
+- Low menjadi pilihan awal. High memakai bloom selektif dan refleksi setengah resolusi di area air diorama. Kegagalan framebuffer memicu Low otomatis. Kehilangan konteks menjeda balapan hingga pemain melanjutkan setelah konteks pulih.
+- Arah matahari terkunci selama parkir dan orbit. Lampu belakang memakai intensitas terpisah dari mask bloom. WebAudio memakai tiga lapisan dengan dua suara aksen bergantian.
+- Koleksi dan preferensi tetap memakai `vario-rush.spots.v1` dan `vario-rush.settings.v1` di localStorage. Detail enam perbaikan dan reproduksi tersedia di `BUG_LOG.md`.
 
-- `npm run typecheck`, `npx tsc --noEmit`, `npm run build` lulus. Peringatan Vite untuk bundel JS 628,11 kB atau 163,46 kB gzip.
-- `node tests/phase3b.mjs` lulus untuk empat rute dengan dan tanpa Nitro, median, traffic, elevasi, ramp, cerita, koleksi, menang, kalah dan reset. Durasi simulasi 61,08–71,38 detik.
-- `node tests/phase4.mjs` lulus. Uji dengan AudioContext tiruan memeriksa preferensi, jeda, mute, tab tersembunyi, pemicu efek dan 30 reset. Satu konteks, nol sumber dan koneksi tersisa.
-- Browser aplikasi 390 × 844, Three.js r188. Uji interaksi MULAI dan simulasi dipercepat melalui modul asli meliputi GASPOL, mute/unmute, jeda/lanjut, kalah, 12 kemenangan dan restart. Empat rute dimainkan satu kali di Low dan dua kali di High. Koleksi 4/4 serta kualitas tersimpan setelah reload. Nol error runtime, konsol dan WebGL dalam audit lengkap. Konteks audio berubah antara running dan suspended sesuai kontrol.
-- Setelah pemanasan, dua siklus High stabil pada 96 geometri, 39 tekstur dan 44 program saat diorama. Kembali ke Low dua kali menghasilkan 94 geometri, 25 tekstur dan 33 program. Dispose akhir menghasilkan nol geometri, tekstur, program dan anak scene, serta AudioContext closed.
-- Angka tersebut tidak menjamin 60 FPS di perangkat fisik atau mengukur seluruh memori driver. Uji terpisah dengan browser headless tidak tersedia. Server lokal pengujian sudah berhenti. Jalankan `npm run dev` dari root untuk bermain.
+## Build produksi
 
-## Berikutnya
+- `npm run typecheck`, `npx tsc --noEmit` dan `npm run build` lulus tanpa error atau peringatan ukuran.
+- `vite.config.ts` memisahkan inti Three.js dengan `manualChunks`. Chunk inti 200,21 kB dan chunk utama 432,17 kB, masing-masing 52,49 dan 113,22 kB gzip. Ambang peringatan Vite tetap 500 kB.
+- Snapshot lama `vario-qa.html` dan berkas uji sementara telah dihapus. Server uji lokal sudah ditutup. Tidak ada server Vite yang ditinggalkan.
 
-Lihat `BUG_LOG.md` untuk bukti reproduksi dan prioritas Fase 5. Utamakan tepi ramp, kejelasan peringkat lintas cabang dan kompatibilitas GPU High.
+## Verifikasi
+
+- `node tests/phase3b.mjs` lulus pada empat rute dengan dan tanpa Nitro, termasuk menang, kalah, jeda dan restart. Waktu simulasi 61,08–71,38 detik.
+- `node tests/phase4.mjs` lulus untuk penyimpanan preferensi, dua aksen, mute, jeda, tab tersembunyi dan 30 reset dengan AudioContext tiruan. Satu konteks, nol sumber dan koneksi tersisa.
+- `node tests/phase5.mjs` lulus untuk kedua sisi tiga ramp, peringkat dinamis, kegagalan HDR dan arah matahari selama orbit penuh.
+- Browser 390 × 844 dengan build uji dalam memori. Alur mulai, kalah, restart dan lima siklus empat rute di Low dan High lulus. Tidak ada error runtime, konsol atau WebGL pada uji akhir. Lampu tetap merah saat Nitro dan bloom aktif.
+- Setelah pemanasan dan restart, Low stabil di 92 geometri, 25 tekstur dan 33 program. High stabil di 93 geometri, 39 tekstur dan 43 program. Fallback framebuffer, kehilangan dan pemulihan konteks, lanjut hingga finis serta pengaktifan ulang High lulus. Disposal akhir mengembalikan ketiga penghitung ke nol dan menutup AudioContext.
+- Belum ada pengukuran FPS atau keseluruhan memori GPU pada ponsel fisik. Uji kompatibilitas memakai kegagalan framebuffer simulasi dan ekstensi kehilangan konteks di browser.

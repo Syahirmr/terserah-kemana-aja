@@ -10,7 +10,7 @@ import { createSoundEngine } from './audio/soundEngine'
 const app = document.querySelector<HTMLElement>('#app')!
 app.innerHTML = '<canvas aria-label="Lintasan Terserah Kamu Aja"></canvas><div id="hud"></div>'
 const canvas = app.querySelector('canvas')!
-const renderer = createRenderer(canvas)
+const renderer = createRenderer(canvas, suspend, refresh)
 const input = createInput(canvas, pause, start)
 const sound=createSoundEngine()
 const hud = createHud(document.getElementById('hud')!, start, pause, menu, () => {
@@ -27,12 +27,13 @@ let lastFrame = 0
 let request = 0
 
 function refresh() {
-  hud(game)
   sound.update(game)
   renderer.draw(game)
+  hud(game)
 }
 
 function start() {
+  if(renderer.lost)return
   input.clear()
   sound.reset()
   resetGame()
@@ -50,6 +51,7 @@ function menu() {
 }
 
 function pause() {
+  if(renderer.lost && game.phase==='PAUSED')return
   if (game.phase !== 'PLAYING' && game.phase !== 'PAUSED') return
   input.clear()
   togglePause()
@@ -60,6 +62,7 @@ function pause() {
 function suspend() {
   input.clear()
   if (game.phase === 'PLAYING') pause()
+  else refresh()
 }
 window.addEventListener('blur', suspend, options)
 document.addEventListener('visibilitychange', () => {
@@ -73,6 +76,11 @@ window.addEventListener('resize', () => {
 
 function frame(now: number) {
   const rawDt = lastFrame ? (now - lastFrame) / 1000 : 0
+  if (renderer.lost) {
+    lastFrame=0
+    request=requestAnimationFrame(frame)
+    return
+  }
   if (game.phase === 'PLAYING') {
     let dt = Math.min(rawDt, MAX_DT)
     // Substep pendek agar benturan tetap terdeteksi saat frame terlambat.

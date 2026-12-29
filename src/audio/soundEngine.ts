@@ -42,7 +42,13 @@ function createVoices(ctx:AudioContext) {
   const motor=oscillator('triangle'), exhaust=oscillator('sine')
   const jet=noise('bandpass',.9), air=noise('lowpass',.45), biome=noise('bandpass',.8)
   const bass=oscillator('triangle'), lead=oscillator('sine'), kick=oscillator('sine')
-  const impact=noise('lowpass',.6), accent=oscillator('sine'), whoosh=noise('bandpass',1)
+  const impact=noise('lowpass',.6), whoosh=noise('bandpass',1)
+  const accents=[oscillator('sine'),oscillator('sine')]
+  let nextAccent=0
+  function accent(start:number,end:number,volume:number,length:number) {
+    hit(accents[nextAccent],start,end,volume,length)
+    nextAccent=(nextAccent+1)%accents.length
+  }
   let beat=0,next=0, lastJump=0,lastMiss=0, lastShake=0, lastBoost=0, forks=0,ending=false
   type Voice=ReturnType<typeof oscillator>
   function glide(v:Voice,pitch:number,level:number) {
@@ -90,13 +96,13 @@ function createVoices(ctx:AudioContext) {
       const swell=.5+.5*Math.sin(ctx.currentTime*(coast?1.32:.63))
       glide(biome,coast?420+480*swell:1000+900*swell,s.region?(coast?.12+.26*swell:.045+.065*swell):0)
       if(s.jumps>lastJump)hit(whoosh,450,2950,.34,.86)
-      if(s.boost>lastBoost)hit(accent,115,660,.105,.4)
-      if(s.nearMisses>lastMiss)hit(accent,660,1320,.12,.22)
+      if(s.boost>lastBoost)accent(115,660,.105,.4)
+      if(s.nearMisses>lastMiss)accent(660,1320,.12,.22)
       if(s.shake>lastShake)hit(impact,2000,85,.82,.33)
       const gates=Number(!!s.region)+Number(!!s.spot)
-      if(gates>forks)hit(accent,392,784,.14,.34)
+      if(gates>forks)accent(392,784,.14,.34)
       if(s.won&&!ending){
-        hit(accent,330,1320,.18,.83)
+        accent(330,1320,.18,.83)
         ending=true
         next=ctx.currentTime+.45
         beat=0

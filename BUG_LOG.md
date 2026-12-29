@@ -1,50 +1,49 @@
-# Audit Fase 4 — Terserah Kamu Aja
+# Audit bug — Fase 5
 
-Audit mencakup menu, tiga babak, kedua pertigaan, empat destinasi, kartu kemenangan, kalah, restart, perubahan kualitas serta audio. Simulasi fisika memakai modul game asli pada 120 langkah per detik. Uji browser memakai viewport 390 × 844 dan mempercepat balapan di antara titik pemeriksaan.
+Enam temuan Fase 4 selesai. Tidak ada temuan terbuka dari audit ini.
 
 ## Kritis
 
-Tidak ditemukan crash, kegagalan memilih destinasi, kebuntuan restart, atau error WebGL dalam siklus lengkap yang diuji. Perangkat fisik dengan GPU terbatas dan pemulihan setelah kehilangan konteks WebGL belum diuji.
+Tidak ada crash atau kebuntuan pada siklus menu, balapan, kalah, menang, dan restart yang diuji.
 
 ## Sedang
 
-### S1 — Motor turun mendadak saat keluar dari sisi ramp
+### S1 — Selesai. Keluar dari sisi ramp
 
-- **Terkonfirmasi** di `src/config/routes.ts` (`rampHeight`) dan `src/physics/arcadePhysics.ts` (`jump`).
-- Naiki ramp pertama di tengah lalu belok tajam keluar sebelum bibir di 310 m. Untuk reproduksi deterministik, mulai pada 308 m dengan ramp tengah, x 1,67 m, kecepatan 30 m/s dan kecepatan lateral 8 m/s. Tahan kanan selama dua langkah.
-- Ketinggian turun dari 0,846 m ke 0 ketika x melewati 1,75 m. Roda bisa terlihat jatuh seketika. Lompatan normal dan bonus +15 tetap berfungsi saat melintasi bibir.
-- Pertimbangkan jatuh balistik tanpa bonus ketika motor meninggalkan sisi ramp.
+- Di `src/config/routes.ts` dan `src/physics/arcadePhysics.ts`, titik keluar dihitung di antara dua langkah simulasi. Motor melepaskan kontak pada ketinggian tersebut dengan kecepatan vertikal awal nol, lalu gravitasi bekerja selama sisa langkah. Jatuh dari sisi tidak menghasilkan hitungan lompatan, bonus Nitro, atau banner pendaratan.
+- Reproduksi awal pada 308 m dengan ramp tengah, x 1,67 m, kecepatan 30 m/s dan laju lateral 8 m/s ke kanan. Sebelumnya motor turun seketika dari 0,846 m ke nol.
+- `tests/phase5.mjs` memeriksa kedua sisi ketiga ramp, termasuk ketika tepi dan bibir terlewati dalam satu langkah. `tests/phase3b.mjs` memastikan lompatan normal tetap memberi +15.
 
-### S2 — Peringkat tetap menghitung rival di cabang yang sudah terpisah
+### S2 — Selesai. Peringkat mengikuti rute
 
-- **Terkonfirmasi, keputusan desain diperlukan** di `src/physics/traffic.ts`, `src/physics/arcadePhysics.ts` (`updateRivals`) dan `src/entities/entities.ts`.
-- Panggil `resetGame(()=>.42)`, tahan kiri tanpa Nitro. Pada jarak pemain 459,27 m, pickup di 550,18 m sudah berstatus `diverted` dan tidak terlihat, namun posisi pemain masih 6/6.
-- Peringkat global membandingkan jarak walau rival sudah tidak bisa diajak berinteraksi. Jika peringkat global memang diinginkan, tambahkan penanda rival lintas cabang agar perubahan posisi dapat dipahami.
+- `src/physics/traffic.ts` menyimpan cabang yang diambil tiap rival. Pilihan yang berbeda mengaktifkan `diverted` hingga restart, sekalipun rival mencapai gerbang lebih dahulu atau sudah berjarak lebih dari 130 m.
+- `src/physics/arcadePhysics.ts` menghitung peserta dari pemain dan rival aktif. Bakso tetap traffic nonpeserta. `src/ui/hud.ts` memakai penyebut yang sama pada HUD, hasil kalah dan kartu menang.
+- `tests/phase5.mjs` mengulang kasus pickup yang berpisah sekitar 459,27 m saat pemain menahan kiri tanpa Nitro. Posisi dan total peserta diperiksa setiap langkah di empat rute. Restart kembali ke 6/6.
 
-### S3 — Mode High bergantung pada dukungan target render HDR
+### S3 — Selesai. Fallback HDR dan pemulihan WebGL
 
-- **Risiko perangkat, belum direproduksi** di `src/renderer/effects.ts` dan `src/renderer/sceneRenderer.ts`.
-- Pada ponsel WebGL 2 dengan dukungan target half-float terbatas, pilih High lalu dekati diorama setelah 1.770 m. Periksa kelengkapan framebuffer dan pemakaian memori saat refleksi aktif.
-- Belum ada fallback otomatis jika target tidak didukung. Low menjadi setelan awal dan melewati kedua efek berat.
+- `src/renderer/effects.ts` memeriksa ekstensi, batas ukuran, dan status framebuffer aktual untuk scene, composer, bloom, serta refleksi. Jika pemeriksaan gagal, target dilepas dan game beralih ke Low. Pilihan tersimpan dan HUD ikut berubah.
+- `src/renderer/sceneRenderer.ts` dan `src/main.ts` menjeda balapan ketika konteks hilang. Handle lama dilepas sebelum pemulihan. Data CPU dan progres balapan dipertahankan. Setelah pulih pemain dapat melanjutkan di Low dan memilih High lagi.
+- Uji unit memeriksa ekstensi hilang, target terlalu besar, framebuffer tidak lengkap, pengecualian alokasi dan konteks hilang. Di browser, simulasi framebuffer tidak didukung menghasilkan Low. Ekstensi `WEBGL_lose_context` digunakan pada 1.888 m di High. Balapan dilanjutkan sampai menang setelah pemulihan.
+- Uji pertama mendeteksi `INVALID_OPERATION` saat disposal setelah pemulihan. Setelah pelepasan resource konteks lama dipindahkan ke penangan kehilangan konteks, uji ulang berakhir dengan `gl.getError() === 0` dan semua penghitung renderer nol.
 
 ## Minor
 
-### M1 — Matahari mengikuti arah kamera saat orbit
+### M1 — Selesai. Matahari tetap di cakrawala
 
-- **Temuan inspeksi kode** di `src/renderer/atmosphere.ts`. Menang, lalu amati matahari terhadap tebing selama satu orbit. Arah matahari diturunkan dari orientasi kamera sehingga cakram tetap di sisi layar yang sama ketika kamera berputar.
-- Pertimbangkan mengunci arah matahari dalam koordinat dunia ketika motor mulai parkir.
+- `src/renderer/atmosphere.ts` mengunci arah matahari dalam koordinat dunia saat menang. Restart membuka kunci.
+- `tests/phase5.mjs` memeriksa arah pada 361 orientasi dari 0° sampai 360°. Audit browser memeriksa fase parkir dan orbit pada empat diorama.
 
-### M2 — Efek suara berdekatan dapat memotong nada sebelumnya
+### M2 — Selesai. Dua suara aksen
 
-- **Temuan inspeksi kode** di `src/audio/soundEngine.ts`. Aktifkan GASPOL sesaat sebelum melewati gerbang. Efek Nitro, near-miss, gerbang dan kemenangan berbagi satu osilator aksen. Nada baru membatalkan envelope yang belum selesai.
-- Jika perlu, sediakan dua suara aksen bergantian dengan batas tetap.
+- `src/audio/soundEngine.ts` memakai dua osilator aksen secara bergantian untuk Nitro, near-miss, gerbang dan kemenangan. Pemicu ketiga dapat memakai ulang suara pertama. Jumlah osilator tidak bertambah.
+- `tests/phase4.mjs` memeriksa urutan kelima pemicu tanpa jeda waktu audio, termasuk dua gerbang, dan 30 kali reset. Semua sumber berhenti dan semua koneksi dilepas.
 
-### M3 — Kilau lampu dapat menyamarkan warna merah
+### M3 — Selesai. Lampu belakang tetap merah
 
-- **Teramati di pratinjau** pada `src/renderer/lights.ts`, `src/renderer/effects.ts` dan `src/entities/entities.ts`. Lihat lampu belakang saat start di High dan aktifkan Nitro. Pusat lampu mudah tampak putih ketika pendar bertumpuk.
-- Kalibrasi intensitas per jenis lampu pada beberapa layar. Belum ada pengujian layar ponsel fisik.
+- `src/renderer/lights.ts`, `src/entities/entities.ts` dan `src/renderer/effects.ts` memisahkan intensitas lampu utama dari mask bloom dan mengurangi kontribusi halo di inti merah.
+- Uji browser di High dengan Nitro aktif mengukur piksel tengah kedua lampu pada RGB (255, 85, 51) dan (255, 94, 67). Kedua inti terlihat merah dengan pendar di sekelilingnya.
 
-## Batas pengujian
+## Cakupan
 
-- Uji browser lengkap menghasilkan 12 kemenangan, sekali kalah dan restart berulang tanpa error aplikasi. Dalam sesi pratinjau terpisah, mengubah posisi manual saat skrip audit masih berjalan membatalkan satu asersi rute. Sesi itu tidak dihitung sebagai uji rute.
-- Penghitung renderer dan uji kepemilikan AudioNode tidak mengukur seluruh heap atau memori driver. Target 60 FPS pada ponsel perlu pengukuran terpisah.
+Audit browser memakai viewport 390 × 844 dengan simulasi dipercepat di antara titik pemeriksaan. Hasil akhir mencakup 20 kemenangan dan restart sebelum uji pemulihan, satu kekalahan dan satu kemenangan setelah pemulihan. Penghitung renderer dan tes AudioNode tidak mengukur seluruh heap atau memori driver perangkat fisik.

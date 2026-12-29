@@ -2,7 +2,7 @@ import {
   BIKE, BOOST_SPEED, CRUISE, FINISH, MAX_DT, NEAR_GAP, VEHICLES,
   ROCK, ROCKS,
 } from '../config/constants'
-import { GATES, LIP, options, RAMPS, RAMP_WIDTH, rampHeight, routeName, slopeAt, widthAt } from '../config/routes'
+import { GATES, LIP, options, RAMPS, RAMP_WIDTH, rampExit, rampHeight, routeName, slopeAt, widthAt } from '../config/routes'
 import { forkIndex, ribbon, SPLIT, TIP } from '../config/forks'
 import { endRace, type GameState } from '../state/gameState'
 import { clearance, drive } from './traffic'
@@ -29,13 +29,17 @@ function reward(s: GameState) {
 
 function updateRivals(s: GameState, dt: number) {
   s.rank = 1
+  s.racers = 1
   const safe=clearance(s.distance)===1
   s.rivals.forEach((r, i) => {
     const vehicle = VEHICLES[i]
     const overlapZ = (BIKE.length + vehicle.length) / 2
     drive(s,i,dt)
     const ahead = r.distance - s.distance
-    if (ahead > 0 && vehicle.kind!=='bakso') s.rank++
+    if (!r.diverted && vehicle.kind!=='bakso') {
+      s.racers++
+      if(ahead>0)s.rank++
+    }
     if (safe || r.diverted || clearance(r.distance)===1) {
       r.contact=false
       r.closest=Infinity
@@ -105,7 +109,14 @@ function steer(s:GameState, steering:number, before:number, dt:number) {
   s.roll+=(-s.lateralSpeed*.046-s.roll)*(1-Math.exp(-10*dt))
 }
 
-function jump(s: GameState, before: number, oldX:number, dt: number) {
+function launch(s:GameState,before:number,oldX:number,dt:number) {
+  const exit=rampExit(before,s.distance,oldX,s.x,s.rampX)
+  if(exit){
+    s.airborne=s.sideFall=true
+    s.altitude=exit.height
+    s.vy=0
+    return dt*(1-exit.fraction)
+  }
   for(const [i,lip] of RAMPS.entries()) {
     if(before>=lip || s.distance<lip)continue
     const fraction=(lip-before)/(s.distance-before)
@@ -116,18 +127,25 @@ function jump(s: GameState, before: number, oldX:number, dt: number) {
     s.vy = 8.2
     s.reaction = 'BEB, KITA TERBANG?!'
     s.reactionTime = 1.15
-    dt *= 1-fraction
+    return dt*(1-fraction)
   }
-  if (!s.airborne) {
-    s.altitude = rampHeight(s.distance,s.x,s.rampX)
-    return
-  }
+  s.altitude = rampHeight(s.distance,s.x,s.rampX)
+  return 0
+}
+
+function jump(s: GameState, before: number, oldX:number, dt: number) {
+  if(!s.airborne)dt=launch(s,before,oldX,dt)
+  if(!s.airborne)return
   const gravity = 15
   s.altitude += s.vy * dt - gravity * dt * dt / 2
   s.vy -= gravity * dt
   if (s.altitude > 0) return
   s.airborne = false
   s.altitude = s.vy = 0
+  if(s.sideFall){
+    s.sideFall=false
+    return
+  }
   s.landings++
   s.nitro = Math.min(100, s.nitro + 15)
   s.toast = 'MENDARAT! +15% NITRO'

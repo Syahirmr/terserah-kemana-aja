@@ -6,34 +6,38 @@ import { createEntities } from '../entities/entities'
 import type { GameState } from '../state/gameState'
 import { createTrack } from './track'
 import { createScenery } from './scenery'
-import { settings } from '../state/settings'
+import { fallbackLow, settings } from '../state/settings'
 import { Surfaces } from './surfaces'
 import { createAtmosphere } from './atmosphere'
 import { createEffects } from './effects'
 
 // Geometri pool dan material hasil clone dimiliki scene, bukan tiap putaran.
-export function disposeScene(scene: T.Scene, surfaces:Surfaces) {
+function releaseGPU(scene:T.Scene,surfaces:Surfaces) {
   const geometries = new Set<T.BufferGeometry>()
   const materials = new Set<T.Material>()
-  const textures = new Set<T.Texture>()
+  const textures = new Set<T.Texture>(surfaces.textures())
   if (scene.background instanceof T.Texture) textures.add(scene.background)
   scene.traverse(obj => {
     if (!(obj instanceof T.Mesh || obj instanceof T.Points || obj instanceof T.Sprite)) return
-    if(!(obj instanceof T.Sprite))geometries.add(obj.geometry)
+    geometries.add(obj.geometry)
     for (const m of Array.isArray(obj.material) ? obj.material : [obj.material]) materials.add(m)
   })
   materials.forEach(m => {
-    if ('map' in m && m.map instanceof T.Texture && !surfaces.owns(m.map)) textures.add(m.map)
+    if ('map' in m && m.map instanceof T.Texture) textures.add(m.map)
     m.dispose()
   })
   textures.forEach(t=>t.dispose())
-  surfaces.dispose()
   geometries.forEach(g=>g.dispose())
+}
+
+export function disposeScene(scene:T.Scene,surfaces:Surfaces) {
+  releaseGPU(scene,surfaces)
+  surfaces.clear()
   scene.clear()
   scene.background = null
 }
 
-export function createRenderer(canvas: HTMLCanvasElement) {
+export function createRenderer(canvas: HTMLCanvasElement, onLost:()=>void, onRestored:()=>void) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: false })
   renderer.toneMapping=T.ACESFilmicToneMapping
   renderer.outputColorSpace=T.SRGBColorSpace
@@ -50,10 +54,12 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   const scenery=createScenery(scene,surfaces,sky)
   const entities=createEntities(scene,surfaces)
   const effects=createEffects(renderer,scene,camera,surfaces)
+  let lost=false
   let quality=settings.quality
   const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)')
   const target=new T.Vector3(), orbit=new T.Vector3(), look=new T.Vector3()
   function resize() {
+    if(lost)return
     const {clientWidth:w,clientHeight:h}=canvas
     if(!w || !h)return
     effects.dispose()
@@ -63,10 +69,30 @@ export function createRenderer(canvas: HTMLCanvasElement) {
     camera.aspect=w/h
     camera.updateProjectionMatrix()
   }
+  function contextLost(event:Event){
+    event.preventDefault()
+    lost=true
+    effects.dispose()
+    // Lepas listener dan handle dari konteks lama sebelum Three membuat
+    // cache baru. Data CPU tetap tersedia untuk diunggah saat pulih.
+    releaseGPU(scene,surfaces)
+    fallbackLow()
+    onLost()
+  }
+  // Three mendaftarkan pemulihan konteks lebih dulu saat renderer dibuat.
+  function contextRestored(){
+    lost=false
+    resize()
+    onRestored()
+  }
+  canvas.addEventListener('webglcontextlost',contextLost)
+  canvas.addEventListener('webglcontextrestored',contextRestored)
   resize()
   return {
     resize,
+    get lost(){return lost},
     draw(s:GameState) {
+      if(lost || renderer.getContext().isContextLost())return
       if(settings.quality!==quality)resize()
       const shoulder=scenery(s)
       const z=s.distance
@@ -102,9 +128,15 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       const progress=z/FINISH
       light.color.copy(daylight).lerp(sunset,progress)
       atmosphere(s,light)
-      effects.draw(s,quality==='HIGH')
+      if(!effects.draw(s,quality==='HIGH')){
+        fallbackLow()
+        resize()
+        if(!renderer.getContext().isContextLost())effects.draw(s,false)
+      }
     },
     async dispose(){
+      canvas.removeEventListener('webglcontextlost',contextLost)
+      canvas.removeEventListener('webglcontextrestored',contextRestored)
       effects.dispose()
       disposeScene(scene,surfaces)
       await renderer.dispose()

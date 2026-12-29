@@ -39,9 +39,13 @@ export function drive(s:GameState, i:number, dt:number) {
   }
   r.distance=z
   const fork=forkIndex(z)
+  if(r.diverted && !r.branch)return
   if(fork>=0) {
     const gate=GATES[fork]
-    if(!r.branch) r.branch=r.x<0?-1:1
+    if(!r.branch) {
+      r.branch=r.x<0?-1:1
+      r.choices[fork]=r.branch
+    }
     const side=r.branch
     const chosen=s.choices[fork] || side
     const path=ribbon(z,gate,side,chosen)
@@ -50,14 +54,8 @@ export function drive(s:GameState, i:number, dt:number) {
     const limit=path.half-v.width/2-.2
     r.x=path.center+Math.max(-limit,Math.min(limit,r.x-path.center))
     target=path.center+Math.max(-limit,Math.min(limit,target*.42))
-    // Kendaraan di ruas yang menjauh tidak boleh berpindah menembus median.
-    if(z>=gate && chosen!==side)r.diverted=true
   } else {
-    if(r.branch) {
-      r.branch=0
-      if(r.diverted)r.x=target
-    }
-    if(r.diverted && Math.abs(ahead)>130)r.diverted=false
+    r.branch=0
     const next=GATES.find(g=>z<g-SPLIT && z>g-SPLIT-35)
     if(next)target=(r.x<0?-1:1)*3.55
     const q=clearance(z)
@@ -66,6 +64,10 @@ export function drive(s:GameState, i:number, dt:number) {
       target=target*(1-q)+side*(6.65+v.width/2)*q
       rate=14
     }
+  }
+  // Rival yang lebih dulu melewati gerbang tetap punya riwayat cabang.
+  for(let k=0;k<GATES.length;k++) {
+    if(s.choices[k] && r.choices[k] && s.choices[k]!==r.choices[k])r.diverted=true
   }
   r.x+=Math.sign(target-r.x)*Math.min(Math.abs(target-r.x),rate*dt)
 }

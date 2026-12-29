@@ -65,8 +65,8 @@ export class Surfaces {
     if(!map){map=paint(key);this.maps.set(key,map)}
     return map
   }
-  dispose(){this.maps.forEach(t=>t.dispose());this.maps.clear()}
-  owns(map:T.Texture){return Array.from(this.maps.values()).some(t=>t===map)}
+  textures(){return this.maps.values()}
+  clear(){this.maps.clear()}
 
   finish(mesh:T.Mesh,kind:'body'|'rubber'|'rock'|'land'|'deck'|'tarp'){
     const painted=kind==='body', stone=kind==='rock'||kind==='land', wood=kind==='deck'

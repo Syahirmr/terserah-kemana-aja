@@ -7,7 +7,7 @@ type Phase = 'MENU' | 'PLAYING' | 'PAUSED' | 'GAMEOVER'
 function initialRivals() {
   return VEHICLES.map(v => ({
     x: Number(v.x), distance: Number(v.start), speed: v.speed,
-    signal: 0, maneuver: false, branch: 0, diverted: false,
+    signal: 0, maneuver: false, branch: 0, choices: [0,0], diverted: false,
     contact: false,
     closest: Infinity,
   }))
@@ -16,12 +16,12 @@ function initialRivals() {
 function initialState(random = Math.random) {
   return {
     phase: 'MENU' as Phase, won: false,
-    rank: 6, time: TIME_LIMIT, distance: 0, speed: 0,
+    rank: 6, racers: 6, time: TIME_LIMIT, distance: 0, speed: 0,
     region: null as Region | null, spot: null as Spot | null,
     choices: [0,0], rampX: rampLanes(random), quote: QUOTES[Math.floor(random()*QUOTES.length)],
     pendingLine: '', bounce: 0,
     toast: '', toastTime: 0, victoryTime: 0,
-    altitude: 0, vy: 0, airborne: false, jumps: 0, landings: 0,
+    altitude: 0, vy: 0, airborne: false, sideFall: false, jumps: 0, landings: 0,
     x: 0, lateralSpeed: 0, roll: 0, nitro: 60, boost: 0,
     reaction: '', reactionTime: 0, shake: 0, nearMisses: 0,
     rivals: initialRivals(), hitRocks: ROCKS.map(() => false),

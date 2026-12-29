@@ -45,11 +45,15 @@ export function createAtmosphere(scene:T.Scene, camera:T.Camera, sky:T.Color, su
       depthWrite:false,blending:T.AdditiveBlending,opacity:.65}))
   particles.frustumCulled=false
   scene.add(particles)
+  let sunLocked=false
   return (s:GameState,light:T.DirectionalLight)=>{
     dome.position.copy(camera.position)
     const progress=s.distance/FINISH, menu=s.phase==='MENU'
     const sun=surfaces.sun.value
-    sun.set(menu?21:14,menu?28:48-23*progress,-135).normalize().applyQuaternion(camera.quaternion)
+    // Ambil orientasi terakhir di garis finis, lalu biarkan kamera mengorbit sendiri.
+    if(!s.won || !sunLocked)
+      sun.set(menu?21:14,menu?28:48-23*progress,-135).normalize().applyQuaternion(camera.quaternion)
+    sunLocked=s.won
     light.position.set(-5,11-7*progress,3)
     fog.density=.013+(s.region==='gunung'?.0025:0)+.001*progress
     const t=TIME_LIMIT-s.time+s.victoryTime

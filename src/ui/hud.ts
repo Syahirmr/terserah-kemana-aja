@@ -30,7 +30,7 @@ export function createHud(root: HTMLElement, start: () => void, pause: () => voi
     </section>
     <section id="race" hidden>
       <div class="top">
-        <div class="stat"><small>POSISI</small><b id="rank"></b><em>/6</em></div>
+        <div class="stat"><small>POSISI</small><b id="rank"></b><em id="racers"></em></div>
         <div class="stat clock"><small>WAKTU</small><b id="time"></b></div>
         <div class="quick"><button class="sound" id="mute">${speaker}</button>
         <button id="pause" aria-label="Jeda"><span></span><span></span></button></div>
@@ -80,7 +80,9 @@ export function createHud(root: HTMLElement, start: () => void, pause: () => voi
   const gas = get('gas') as HTMLButtonElement
   const quality=root.querySelectorAll<HTMLButtonElement>('.quality')
   const sound=root.querySelectorAll<HTMLButtonElement>('.sound')
+  let displayedQuality=''
   function sync() {
+    displayedQuality=settings.quality
     quality.forEach(b=>b.textContent='Grafis: '+settings.quality)
     sound.forEach(b=>{
       b.classList.toggle('muted',settings.muted)
@@ -100,7 +102,7 @@ export function createHud(root: HTMLElement, start: () => void, pause: () => voi
   root.querySelectorAll<HTMLButtonElement>('.home').forEach(btn=>btn.onclick=menu)
   get('pause').onclick = get('resume').onclick = pause
   gas.onclick = gaspol
-  const rank = get('rank'), time = get('time'), remaining = get('remaining')
+  const rank = get('rank'), racers=get('racers'), time = get('time'), remaining = get('remaining')
   const speed = get('speed'), amount = get('amount'), nitro = get('nitro')
   const progress = get('progress'), reaction = get('reaction')
   const fork=get('fork'), left=get('left'), right=get('right'), toast=get('toast')
@@ -109,6 +111,7 @@ export function createHud(root: HTMLElement, start: () => void, pause: () => voi
     if (element.textContent !== value) element.textContent = value
   }
   return function update(s: GameState) {
+    if(displayedQuality!==settings.quality)sync()
     if (previous !== s.phase) {
       previous = s.phase
       const paused = s.phase === 'PAUSED'
@@ -120,7 +123,7 @@ export function createHud(root: HTMLElement, start: () => void, pause: () => voi
         const dest = spots[victory]
         get('destination').textContent = dest.name
         get('place').textContent = dest.place
-        get('stats').textContent = (TIME_LIMIT-s.time).toFixed(2) + ' detik · Posisi ' + s.rank + '/6'
+        get('stats').textContent = (TIME_LIMIT-s.time).toFixed(2) + ' detik · Posisi ' + s.rank + '/' + s.racers
         get('quote').textContent = 'Bebe: “' + dest.quote + '”'
         get('saved').textContent = badge()
       }
@@ -132,7 +135,7 @@ export function createHud(root: HTMLElement, start: () => void, pause: () => voi
       get('again').hidden = !over
       get('title').textContent = paused ? 'JEDA' : 'KALAH!'
       get('result').textContent = paused ? 'Balapan dijeda' :
-        `Waktu habis · Posisi ${s.rank}/6`
+        `Waktu habis · Posisi ${s.rank}/${s.racers}`
       if (paused || over) get(paused ? 'resume' : victory ? 'replay' : 'again').focus({ preventScroll: true })
     }
     if (s.phase !== 'PLAYING') return
@@ -152,6 +155,7 @@ export function createHud(root: HTMLElement, start: () => void, pause: () => voi
     label(time, '0' + Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0'))
     time.classList.toggle('urgent', seconds <= 10)
     label(rank, String(s.rank))
+    label(racers, '/'+s.racers)
     label(speed, String(Math.round(s.speed * 3.6)))
     label(remaining, Math.ceil(FINISH - s.distance) + ' M')
     progress.style.transform = 'scaleX(' + s.distance / FINISH + ')'

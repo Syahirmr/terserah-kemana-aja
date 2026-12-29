@@ -73,3 +73,18 @@ export function rampHeight(z: number, x: number, lanes: number[]) {
   }
   return 0
 }
+
+// Waktu dan tinggi tepat saat roda keluar dari sisi ramp, bahkan bila
+// dalam langkah yang sama motor juga melewati jarak bibir ramp.
+export function rampExit(before:number, z:number, oldX:number, x:number, lanes:number[]) {
+  for(const [i,lip] of RAMPS.entries()) {
+    if(before>=lip || z<=lip-RAMP_LENGTH)continue
+    const center=lanes[i], half=RAMP_WIDTH/2
+    if(Math.abs(oldX-center)>half || Math.abs(x-center)<=half)continue
+    const edge=center+Math.sign(x-center)*half
+    const fraction=(edge-oldX)/(x-oldX)
+    const at=before+(z-before)*fraction
+    if(at>lip-RAMP_LENGTH && at<lip)
+      return {fraction,height:(at-lip+RAMP_LENGTH)*LIP/RAMP_LENGTH}
+  }
+}

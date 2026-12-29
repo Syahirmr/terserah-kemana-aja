@@ -17,7 +17,8 @@ export function createEntities(scene: T.Scene, surfaces:Surfaces) {
     if(o instanceof T.Mesh && o!==flame)surfaces.finish(o,wheels.some(w=>w===o)?'rubber':'body')
   })
   for(const side of [-1,1]){
-    const brake=emitter(chassis,side*.155,.815,1.096,.29,.085,0xff2312)
+    const brake=emitter(chassis,side*.155,.815,1.096,.29,.085,0xff0301,1.35)
+    brake.userData.brake=true
     brake.rotation.z=side*.26
   }
   bike.add(chassis)
@@ -62,7 +63,7 @@ export function createEntities(scene: T.Scene, surfaces:Surfaces) {
     wheels.forEach(wheel => wheel.rotation.x = -z/.305)
     s.rivals.forEach((r,i) => {
       const obj = rivals[i].root
-      obj.visible = !s.won && (!r.diverted || Math.abs(r.x)>16) &&
+      obj.visible = !s.won && (!r.diverted || r.branch!==0) &&
         r.distance < FINISH && r.distance > z-1 && r.distance < z+145
       if (obj.visible) {
         place(obj,r.x,r.distance,s)

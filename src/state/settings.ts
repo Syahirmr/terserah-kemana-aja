@@ -10,5 +10,14 @@ try {
 export function toggleSetting(name:'quality'|'muted') {
   if(name==='quality')settings.quality=settings.quality==='HIGH'?'LOW':'HIGH'
   else settings.muted=!settings.muted
+  save()
+}
+
+export function fallbackLow() {
+  settings.quality='LOW'
+  save()
+}
+
+function save(){
   try {localStorage.setItem(key,JSON.stringify(settings))}catch{ /* Tetap aktif selama sesi. */ }
 }

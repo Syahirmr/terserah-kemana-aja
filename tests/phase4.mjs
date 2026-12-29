@@ -6,9 +6,10 @@ import {createServer} from 'vite'
 const server=await createServer({server:{middlewareMode:true,hmr:false,watch:null}})
 const saved=new Map()
 let contexts=0, sources=0, connected=0, envelopes=0, ctx
+const accents=[]
 class Param {
   cancelScheduledValues(){}
-  setValueAtTime(){}
+  setValueAtTime(hz){if([115,660,392,330].includes(hz))accents.push([hz,this])}
   linearRampToValueAtTime(){}
   exponentialRampToValueAtTime(value){assert.ok(value>0);envelopes++}
   setTargetAtTime(value){assert.ok(Number.isFinite(value))}
@@ -61,7 +62,8 @@ try{
     resetGame()
     audio.update(game)
     assert.equal(ctx.state,'running')
-    assert.equal(sources,11)
+    assert.equal(sources,12)
+    accents.length=0
     const links=connected
     togglePause()
     audio.update(game)
@@ -73,6 +75,9 @@ try{
       audio.update(game)
       assert.ok(envelopes>start)
     }
+    assert.deepEqual(accents.map(([hz])=>hz),[115,660,392,392,330])
+    assert.notEqual(accents[0][1],accents[1][1])
+    accents.forEach(([,param],i)=>assert.equal(param,accents[i%2][1]))
     document.hidden=true
     audio.update(game)
     assert.equal(ctx.state,'suspended')

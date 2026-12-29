@@ -2,11 +2,11 @@ import * as T from 'three'
 import type { Surfaces } from './surfaces'
 
 // Hanya emitter bertanda yang menyumbang warna pada pass bloom.
-export function emitter(parent:T.Object3D,x:number,y:number,z:number,w:number,h:number,color:number){
+export function emitter(parent:T.Object3D,x:number,y:number,z:number,w:number,h:number,color:number,intensity=6){
   const mesh=new T.Mesh(new T.BoxGeometry(w,h,.07),new T.MeshBasicMaterial({color}))
   mesh.position.set(x,y,z)
   mesh.userData.emitter=true
-  mesh.material.color.multiplyScalar(6)
+  mesh.material.color.multiplyScalar(intensity)
   parent.add(mesh)
   return mesh
 }
