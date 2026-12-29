@@ -38,3 +38,23 @@
 ## 4. Batasan Fase 3B (Strict)
 - **DILARANG** menambah shader post-processing berat (Bloom, Planar Reflection, SSAO) atau WebAudio dulu (itu jadwal Fase 4).
 - Wajib lolos `npm run typecheck`, `npm run build`, dan bebas GPU/memory leak saat `resetGame()`.
+
+## 5. Revisi Fase 3B.5 (Pertigaan Y-Fork Fisik, Traffic Kocak & Alur Cerita)
+1. **Fix Bug Kritis**:
+   - Hilangkan camera clipping di ~22m sebelum finish (pastikan tidak ada mesh/arch/tebing menghalangi kamera saat transisi ke diorama).
+   - Queue/prioritas pop-up UI agar toast Nitro & dialog Bebe tidak pernah saling menumpuk.
+   - Zona aman 70m setelah Jump Ramp (dilarang spawn batu/rintangan di titik pendaratan).
+2. **True Split-Ribbon Y-Fork**:
+   - 120m sebelum Pertigaan 1 (`550m`) dan Pertigaan 2 (`1.150m`), aspal benar-benar membelah jadi 2 ruas melengkung (kiri ke `-X`, kanan ke `+X`) dengan **pulau segitiga median** (beton/rumput + chevron kuning-hitam + tiang plang hijau) di tengah celah Y.
+   - Menabrak ujung pulau median memantulkan motor ringan + Bebe panik. Setelah memilih cabang, ruas yang tidak dipilih menjauh keluar frame sementara ruas pilihan mulus kembali ke pusat lintasan.
+3. **Jump Ramp 1-Lajur**:
+   - Ubah ramp menjadi gundukan miring 1-lajur (opsional, bukan selebar jalan) dengan chevron menyala + efek wheelie/pitch motor & kamera sedikit mundur saat melayang.
+4. **6 Kendaraan Traffic Kocak Khas Indonesia**:
+   - **Emak-Emak Matic**: helm bogo, lampu sein kiri berkedip terang tapi bergeser perlahan ke kanan saat pemain mendekat (dengan jeda aman agar adil & lucu).
+   - **Truk Oleng Ber-Quotes**: bak kayu + terpal + `CanvasTexture` tulisan acak di belakang truk (*"KUTUNGGU JANDAMU"*, *"JANGAN DEKET2 BELUM MANDI"*, *"GASPOL REZEKI LANCAR"*).
+   - **Bus Telolet**: bodi besar + lampu strobo warna-warni berkedip di kaca belakang.
+   - **Abang Bakso Roda 3**: etalase kuning + panci + tulisan `"BAKSO"`.
+   - **Pickup Muatan Galon/Kasur**: bak penuh tumpukan galon biru/kasur miring.
+   - **Angkot Biru**: suka mepet bahu jalan.
+5. **Alur Cerita 3 Babak & Progresi Sunset Real-Time**:
+   - Babak 1 (0–550m: jebakan "Terserah"), Babak 2 (550–1150m: banter sesuai rute Gunung/Pantai), Babak 3 (1150–1920m: matahari turun bertahap + langit makin oranye + celetukan 300m terakhir).
